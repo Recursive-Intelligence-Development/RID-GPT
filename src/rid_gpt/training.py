@@ -1,0 +1,60 @@
+"""Small-corpus next-token training utilities."""
+
+import random
+
+from rid_v3.autograd import backward
+from rid_v3.dtype import DType
+from rid_v3.optim import Adam
+
+from .loss import next_token_cross_entropy
+from .model import GPTLanguageModel
+from .tokenizer import ByteTokenizer
+
+
+def sample_batch(token_ids, batch_size, context_length, *, seed=0):
+    if len(token_ids) <= context_length:
+        raise ValueError("training corpus must contain more tokens than context_length")
+    if type(batch_size) is not int or batch_size <= 0:
+        raise ValueError("batch_size must be a positive integer")
+    rng = random.Random(seed)
+    inputs, targets = [], []
+    for _ in range(batch_size):
+        start = rng.randrange(0, len(token_ids) - context_length)
+        inputs.extend(token_ids[start:start + context_length])
+        targets.extend(token_ids[start + 1:start + context_length + 1])
+    return inputs, targets
+
+
+def train(model: GPTLanguageModel, text: str, *, steps=100, batch_size=4,
+          learning_rate=0.001, seed=0, log_every=10):
+    if not isinstance(model, GPTLanguageModel):
+        raise TypeError("model must be a GPTLanguageModel")
+    if type(steps) is not int or steps <= 0:
+        raise ValueError("steps must be a positive integer")
+    if type(log_every) is not int or log_every <= 0:
+        raise ValueError("log_every must be a positive integer")
+    tokenizer = ByteTokenizer()
+    corpus = tokenizer.encode(text)
+    sample_batch(corpus, batch_size, model.config.context_length, seed=seed)
+    optimizer = Adam(model.parameters(), learning_rate=learning_rate)
+    history = []
+    for step in range(steps):
+        inputs, targets = sample_batch(
+            corpus, batch_size, model.config.context_length, seed=seed + step,
+        )
+        x = model.engine.tensor(
+            inputs, (batch_size, model.config.context_length), dtype=DType.INT64,
+        )
+        y = model.engine.tensor(
+            targets, (batch_size, model.config.context_length), dtype=DType.INT64,
+        )
+        optimizer.zero_grad()
+        logits = model(x)
+        loss = next_token_cross_entropy(logits, y)
+        backward(loss)
+        optimizer.step()
+        value = float(loss.to_flat_list()[0])
+        history.append(value)
+        if step == 0 or (step + 1) % log_every == 0 or step + 1 == steps:
+            print(f"step {step + 1}/{steps} loss={value:.6f}")
+    return history

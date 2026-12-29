@@ -1,0 +1,89 @@
+# RID-GPT client-side inference architecture
+
+Status: implementation specification for `feat/client-side-browser-inference`.
+
+## Product decision
+
+RID-GPT inference runs entirely in the user's browser. The application must not require, configure, contact, or fall back to a hosted inference API. GitHub Pages serves only static application assets and public model artifacts. Model execution, prompt processing, tokenization, generation, and conversation state remain on the user's device.
+
+This architecture removes the need for an always-on inference host and avoids provider-side inference quotas. It does not promise unlimited compute: generation speed, memory, battery use, and model size are bounded by the user's hardware and browser.
+
+## Runtime
+
+- Primary backend: WebGPU, with capability detection and explicit device/memory errors.
+- Compatibility backend: WebAssembly where a supported, tested implementation is available.
+- No hidden remote inference fallback when WebGPU/WASM is unavailable.
+- The user can see which local runtime is active and whether the model is loading, ready, generating, or unavailable.
+- Model loading is explicit and cancellable; show artifact size and storage requirements before download.
+- Cache public model artifacts locally using an appropriate browser cache/IndexedDB strategy. Provide a clear way to clear downloaded model data and local conversation data.
+- Support offline inference after all required application and model assets have been cached, subject to browser storage eviction and runtime support.
+
+## Model artifact and numerical compatibility
+
+Do not attempt to execute Python or RIDPy directly in the browser. Define a versioned, documented RID-GPT inference artifact exported from a qualified Python checkpoint.
+
+The artifact must contain:
+- Model architecture/configuration and format version.
+- All inference weights in a documented, deterministic tensor layout and numeric dtype.
+- Tokenizer algorithm, vocabulary/merge data, special-token definitions, and fingerprint.
+- Per-section sizes and SHA-256 checksums.
+- Explicit context-length and generation limits.
+
+The browser runtime must reject unsupported versions, invalid shapes, mismatched tokenizer/model vocabulary, truncated data, and checksum failures. Never silently reinterpret a checkpoint.
+
+Implement the browser operators to match the actual RID-GPT/RIDPy architecture. Establish Python-vs-browser numerical parity using fixed token inputs and logits before enabling generation. Do not claim parity based only on plausible-looking text.
+
+Keep the existing JSON V1/V2 checkpoints loadable by Python. Add an explicit export command for the browser artifact; do not replace or mutate source checkpoints. New tokenizer-aware checkpoints must include their tokenizer so the exported browser artifact is self-contained.
+
+## Privacy and data handling
+
+- User prompts and generated text are processed locally and are never sent to a RID-GPT inference server.
+- Conversation history is local to the browser profile. Make persistence opt-in and provide a clear delete-conversation action.
+- Do not add analytics, telemetry, remote logging, crash-report uploads, third-party AI APIs, or prompt-bearing network requests.
+- Do not include prompt text in URLs, query strings, referrers, or diagnostics.
+- Model and static-asset downloads are still network requests to the configured static host/CDN. The host may observe ordinary request metadata such as IP address and requested asset; do not describe the whole application as network-free before assets are cached.
+- Use a restrictive Content Security Policy and avoid unnecessary third-party scripts. Prefer self-hosted fonts/assets so the page does not contact unrelated providers.
+- Clearly document browser storage behavior and that browser extensions, compromised devices, shared profiles, and OS-level monitoring are outside the application's privacy guarantees.
+
+## Interface changes
+
+Replace API endpoint settings and health checks with:
+- Local runtime capability status.
+- Model download/load progress, cancellation, and retry.
+- Model artifact identity, version, size, and checksum verification.
+- Runtime selection/status (WebGPU or WASM).
+- Local storage usage and clear-data controls.
+- Offline/online indicator that does not imply an inference server is connected.
+
+Preserve the existing RID-GPT visual identity, responsive behavior, accessibility, keyboard support, safe text rendering, and reduced-motion behavior. Never show an online/model-ready state until local model initialization succeeds.
+
+## Security and reliability
+
+- Treat model artifacts as untrusted input; validate metadata, lengths, tensor dimensions, checksums, and allocation budgets before creating GPU buffers.
+- Bound prompt length, context, output tokens, and memory allocation.
+- Avoid rendering model output as HTML.
+- Handle GPU device loss, unsupported features, out-of-memory errors, corrupt cache entries, interrupted downloads, and browser storage eviction without losing the user's unsaved input.
+- Do not require account creation or collect personal information.
+
+## Acceptance criteria
+
+1. No frontend request is made to `/health`, `/api/chat`, or any inference endpoint.
+2. No inference server, tunnel, API key, or always-on host is needed.
+3. Python checkpoint export is deterministic and produces a versioned, checksummed artifact.
+4. Tokenizer and model vocabulary are validated as one unit.
+5. Browser runtime matches Python logits within a documented tolerance on deterministic fixtures for every supported operator and model configuration.
+6. Greedy generation matches Python for fixed fixtures when numerical tolerance does not change argmax; any unavoidable backend divergence is documented and tested.
+7. WebGPU is used when supported; WASM fallback is explicit and tested, not silently assumed.
+8. Prompts and responses are absent from network requests, telemetry, and remote logs.
+9. A user can clear local conversations and cached model assets.
+10. Offline generation works after the required assets are cached, on supported browsers.
+11. CI tests artifact validation, runtime behavior, privacy/network boundaries, accessibility, and JavaScript syntax.
+12. Existing Python CLI, training, checkpoint, and RIDPy dependency behavior remain intact.
+
+## Non-goals
+
+- No paid or free-tier cloud inference provider.
+- No hosted Python API, serverless inference endpoint, or tunnel.
+- No claim of unlimited device compute or universal browser compatibility.
+- No fallback to an external model when local inference is unavailable.
+- No migration that breaks legacy Python checkpoint compatibility.

@@ -48,4 +48,7 @@ class GPTLanguageModel(Module):
         return self.language_head(hidden)
 
     def token_tensor(self, token_ids):
-        return self.engine.tensor(token_ids, (len(token_ids),), dtype=DType.INT64)
+        values = list(token_ids)
+        if not values:
+            raise ValueError("token_ids cannot be empty")
+        return self.engine.tensor(values, (1, len(values)), dtype=DType.INT64)

@@ -63,9 +63,23 @@ class RIDChatbot:
     def ask(self, question: str) -> ChatResponse:
         if not isinstance(question, str) or not question.strip():
             raise ValueError("question must be a non-empty string")
+        question = question.strip()
+        if len(question) > 400:
+            raise ValueError("question must be at most 400 characters")
+        search_query = question
+        if self.history:
+            context = " | ".join(
+                f"Q: {past_question[:80]} A: {past_answer[:120]}"
+                for past_question, past_answer in self.history[-2:]
+            )
+            prefix = "Context: "
+            suffix = f"\nQuestion: {question}"
+            context_budget = 400 - len(prefix) - len(suffix)
+            if context_budget > 0:
+                search_query = prefix + context[-context_budget:] + suffix
         result = self.registry.execute(ToolCall(
             "web_search",
-            {"query": question.strip(), "max_results": self.max_results},
+            {"query": search_query, "max_results": self.max_results},
             call_id="rid-gpt-search",
         ))
         if not result.ok:

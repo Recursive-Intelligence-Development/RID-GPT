@@ -10,6 +10,7 @@ import os
 from threading import Lock
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -26,8 +27,28 @@ model = None
 load_error = None
 inference_lock = Lock()
 
+def parse_allowed_origins(value: str) -> list[str]:
+    origins = [item.strip() for item in value.split(",") if item.strip()]
+    if "*" in origins:
+        raise ValueError("RID_GPT_ALLOWED_ORIGINS must use exact origins; wildcard CORS is forbidden.")
+    for origin in origins:
+        parsed = urlsplit(origin)
+        local = parsed.hostname in {"localhost", "127.0.0.1", "::1"}
+        if (
+            parsed.scheme not in ({"https", "http"} if local else {"https"})
+            or not parsed.netloc
+            or parsed.path
+            or parsed.query
+            or parsed.fragment
+            or parsed.username
+            or parsed.password
+        ):
+            raise ValueError(f"Invalid exact website origin in RID_GPT_ALLOWED_ORIGINS: {origin!r}")
+    return origins
+
+
 app = FastAPI(title="RID-GPT Personal API", version="0.2.0")
-origins = [item.strip() for item in os.environ.get("RID_GPT_ALLOWED_ORIGINS", "").split(",") if item.strip()]
+origins = parse_allowed_origins(os.environ.get("RID_GPT_ALLOWED_ORIGINS", ""))
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,

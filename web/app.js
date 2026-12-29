@@ -337,9 +337,9 @@
     const pending = addMessage("assistant", mode === "local" ? "Generating locally on this device…" : "Sending to your authenticated endpoint…", "pending");
     const controller = new AbortController();
     chatController = controller;
+    let answer;
+    let localPromptTokens = null;
     try {
-      let answer;
-      let localPromptTokens = null;
       if (mode === "local") {
         localPromptTokens = engine.encode(message).slice(-engine.config.context_length);
         const generated = await engine.generate(localPromptTokens, 64);

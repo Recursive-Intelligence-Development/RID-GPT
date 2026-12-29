@@ -60,7 +60,7 @@ class TavilySearchProvider:
         self.timeout = float(timeout)
         self._opener = opener
 
-    def search(self, query: str, *, max_results: int = 5) -> list[WebSearchResult]:
+    def _request(self, query: str, max_results: int, include_answer: bool | str) -> dict[str, Any]:
         if not isinstance(query, str) or not query.strip():
             raise ValueError("query must be a non-empty string")
         if len(query) > 400:
@@ -77,7 +77,7 @@ class TavilySearchProvider:
             "query": query.strip(),
             "search_depth": "basic",
             "max_results": max_results,
-            "include_answer": False,
+            "include_answer": include_answer,
             "include_raw_content": False,
         }).encode("utf-8")
         request = Request(
@@ -102,12 +102,14 @@ class TavilySearchProvider:
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise WebSearchError("web search provider returned invalid JSON") from exc
 
-        raw_results = payload.get("results") if isinstance(payload, dict) else None
-        if not isinstance(raw_results, list):
+        if not isinstance(payload, dict) or not isinstance(payload.get("results"), list):
             raise WebSearchError("web search provider response has no results list")
+        return payload
 
+    @staticmethod
+    def _parse_results(payload: dict[str, Any], max_results: int) -> list[WebSearchResult]:
         results = []
-        for item in raw_results[:max_results]:
+        for item in payload["results"][:max_results]:
             if not isinstance(item, dict):
                 continue
             title = item.get("title")
@@ -131,6 +133,22 @@ class TavilySearchProvider:
             ))
         return results
 
+    def search(self, query: str, *, max_results: int = 5) -> list[WebSearchResult]:
+        """Return bounded source results without requesting provider synthesis."""
+        payload = self._request(query, max_results, include_answer=False)
+        return self._parse_results(payload, max_results)
+
+    def search_with_answer(
+        self, query: str, *, max_results: int = 5
+    ) -> tuple[str | None, list[WebSearchResult]]:
+        """Return Tavily's basic web answer together with its supporting sources."""
+        payload = self._request(query, max_results, include_answer="basic")
+        answer = payload.get("answer")
+        if not isinstance(answer, str) or not answer.strip():
+            answer = None
+        else:
+            answer = answer.strip()[:6000]
+        return answer, self._parse_results(payload, max_results)
 
 def register_web_search_tool(
     registry: ToolRegistry,
@@ -144,11 +162,10 @@ def register_web_search_tool(
         raise TypeError("provider must be a TavilySearchProvider")
 
     def web_search(query: str, max_results: int = 5) -> dict[str, Any]:
+        answer, results = provider.search_with_answer(query, max_results=max_results)
         return {
-            "results": [
-                result.to_dict()
-                for result in provider.search(query, max_results=max_results)
-            ]
+            "answer": answer,
+            "results": [result.to_dict() for result in results],
         }
 
     registry.register(ToolSpec(

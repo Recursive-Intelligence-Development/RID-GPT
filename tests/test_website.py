@@ -65,7 +65,7 @@ def test_page_uses_external_event_listeners_not_inline_handlers():
 
 def test_chat_client_keeps_model_output_as_text():
     source = (WEB / "app.js").read_text(encoding="utf-8")
-    assert 'bubble.textContent = data.answer' in source
+    assert 'pending.querySelector(".bubble").textContent = data.answer' in source
     assert "innerHTML" not in source
 
 def test_connection_settings_are_keyboard_submittable():

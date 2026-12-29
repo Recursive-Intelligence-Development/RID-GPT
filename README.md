@@ -24,7 +24,7 @@ export TAVILY_API_KEY="your-tavily-api-key"
 rid-gpt-chat
 ```
 
-Without a trained RID-GPT checkpoint, the chatbot runs in **retrieval-only bootstrap mode**: it presents retrieved evidence directly and does not pretend the untrained model wrote the answer.
+Without a trained RID-GPT checkpoint, the chatbot runs in **web-answer bootstrap mode**: Tavily supplies a basic web-synthesized answer alongside the supporting search results. RID-GPT labels this as a Tavily answer, not as output from its own untrained model. If the provider does not return an answer, the chatbot falls back to displaying retrieved evidence.
 
 After training and evaluating a checkpoint, enable model synthesis:
 
@@ -32,7 +32,7 @@ After training and evaluating a checkpoint, enable model synthesis:
 rid-gpt-chat --checkpoint checkpoints/rid-gpt.json
 ```
 
-In this mode, retrieved evidence is included in the prompt and RID-GPT generates the response. The model's answer quality must still be evaluated against the cited sources.
+In this mode, retrieved evidence is included in the prompt and RID-GPT generates the response. The CLI labels the response as RID-GPT-generated and prints the supporting source URLs. The model's answer quality must still be evaluated against the cited sources.
 
 ## Framework boundary
 

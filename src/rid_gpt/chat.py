@@ -83,7 +83,7 @@ class RIDChatbot:
             for item in raw_results
         )
         if self.model is None:
-            if isinstance(provider_answer, str) and provider_answer.strip():
+            if sources and isinstance(provider_answer, str) and provider_answer.strip():
                 answer = provider_answer.strip()
                 answer_source = "tavily"
             else:

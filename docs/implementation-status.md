@@ -14,6 +14,17 @@ RID-GPT is the first language-model implementation built with RIDPy. Its purpose
 
 This is a trainable byte-level baseline, not a pretrained general-purpose assistant. It needs meaningful training data and held-out evaluation before language-quality claims are justified.
 
+## Reproducible training and evaluation
+
+- The trainer deterministically splits the supplied UTF-8 corpus into contiguous training and held-out portions.
+- Training samples are selected with explicit seeds; held-out evaluation uses separate deterministic seeds and runs with gradients disabled.
+- Validation cross-entropy is reported during training and after the final update.
+- The CLI writes a JSON training report beside the model checkpoint. It records the full corpus SHA-256, split byte counts, model configuration, training hyperparameters, seed, final training loss, validation loss, and validation perplexity.
+- Perplexity is calculated as the exponential of held-out mean cross-entropy.
+- Current checkpoints restore model parameters for inference but do not preserve optimizer state for exact training resumption.
+
+A corpus hash and metrics make a run auditable; they do not guarantee identical floating-point results across different Python/platform environments or prove useful language quality. Held-out loss and generated samples must be interpreted against the corpus and task.
+
 ## Web-backed chatbot
 
 - RIDPy provides the generic function-tool registry in the forthcoming 3.1.0 API.
@@ -27,11 +38,10 @@ Retrieval-only mode is not model-generated language. A checkpoint-backed respons
 
 ## Verification gates
 
-- Unit tests cover tokenization, forward shape, gradient propagation, parameter updates, checkpoint round trips, generation, tool registration, mocked web search, and chat orchestration.
+- Unit tests cover tokenization, forward shape, gradient propagation, parameter updates, checkpoint round trips, generation, deterministic corpus splitting, held-out evaluation, tool registration, mocked web search, and chat orchestration.
 - GitHub Actions must pass on Python 3.10 through 3.14.
 - Cross-repository CI installs the exact RIDPy framework PR source archive until RIDPy 3.1.0 is released.
-- A successful test suite is not evidence of language quality. Quality claims require a reproducible corpus, held-out loss/perplexity, and sample evaluation.
-- Checkpoints currently contain model configuration and parameters, not optimizer state; they support inference restoration, not exact optimizer-state training resumption.
+- A successful test suite is not evidence of language quality. Quality claims require a documented corpus, held-out loss/perplexity, and sample evaluation.
 
 ## Repository boundary
 

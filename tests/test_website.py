@@ -75,3 +75,15 @@ def test_connection_settings_are_keyboard_submittable():
     assert 'id="save-api" type="submit"' in source
     assert 'settings.addEventListener("submit"' in script
     assert 'event.key === "Escape"' in script
+
+def test_mobile_layout_exposes_new_conversation_control():
+    source = (WEB / "index.html").read_text(encoding="utf-8")
+    script = (WEB / "app.js").read_text(encoding="utf-8")
+    assert 'id="mobile-new-chat"' in source
+    assert '$("mobile-new-chat").addEventListener("click", resetConversation)' in script
+
+
+def test_new_conversation_cancels_in_flight_generation():
+    source = (WEB / "app.js").read_text(encoding="utf-8")
+    assert "activeController.abort()" in source
+    assert "if (chatController === controller)" in source

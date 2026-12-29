@@ -56,10 +56,10 @@ class RIDChatbot:
             raise ValueError("temperature must be a finite non-negative number")
         if type(top_k) is not int or not 1 <= top_k <= 256:
             raise ValueError("top_k must be an integer from 1 to 256")
-        if model is not None and top_k > model.config.vocab_size:
-            raise ValueError("top_k cannot exceed the model vocabulary size")
         if model is not None and not isinstance(model, GPTLanguageModel):
             raise TypeError("model must be a GPTLanguageModel or None")
+        if model is not None and top_k > model.config.vocab_size:
+            raise ValueError("top_k cannot exceed the model vocabulary size")
         self.model = model
         self.max_results = max_results
         self.max_new_tokens = max_new_tokens

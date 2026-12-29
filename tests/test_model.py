@@ -39,8 +39,8 @@ def test_training_changes_parameters():
 
 def test_split_text_is_contiguous_and_deterministic():
     train_text, validation_text = split_text("abcdefghij" * 10, 0.2)
-    assert train_text == "abcdefgh" * 10
-    assert validation_text == "ij" * 10
+    assert train_text == "abcdefghij" * 8
+    assert validation_text == "abcdefghij" * 2
     assert train_text + validation_text == "abcdefghij" * 10
 
 

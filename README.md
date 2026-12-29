@@ -1,28 +1,58 @@
 # RID-GPT
 
-A standalone, trainable autoregressive language model built on RIDPy. RID-GPT is maintained independently from the official RID framework repository.
+RID-GPT is the first language-model implementation built with RIDPy. Its purpose is to demonstrate that RID can be used to construct, train, checkpoint, and run a language model. It is maintained in this repository, separately from the official RID framework repository.
 
-## Implemented baseline
+**Learn. Improve. Evolve.**
+
+## Model baseline
 
 - UTF-8 byte tokenizer with a fixed 256-token vocabulary.
 - Decoder-only Transformer using RIDPy token embeddings, sinusoidal positions, causal self-attention, and a vocabulary projection.
 - Next-token cross-entropy objective expressed with RID tensor operations.
 - Adam training loop, JSON model checkpoints, and greedy autoregressive generation.
-- Unit tests and a Python 3.10–3.14 CI matrix.
 
-This is a compact byte-level baseline, not a claim of ChatGPT-scale capability or quality. Model quality requires meaningful training data and held-out evaluation.
+This is a compact trainable baseline, not a pretrained general-purpose assistant and not a claim of ChatGPT-scale capability. A useful conversational model still requires substantial, well-curated training data, training runs, and held-out evaluation.
 
-## Framework
+## Web-backed chatbot
 
-RID-GPT consumes the published `ridpy` package. Framework fixes belong in the official RID repository and must be completed and released there before RID-GPT depends on them. No RID-GPT implementation files are added to the official RID repository.
+RID-GPT includes a retrieval-backed chat interface. It uses RIDPy's function-tool execution API to call a web-search provider and returns source snippets and URLs.
+
+The search adapter currently uses the Tavily Search API. Configure a Tavily API key in the runtime environment:
+
+```bash
+export TAVILY_API_KEY="your-tavily-api-key"
+rid-gpt-chat
+```
+
+Without a trained RID-GPT checkpoint, the chatbot runs in **retrieval-only bootstrap mode**: it presents retrieved evidence directly and does not pretend the untrained model wrote the answer.
+
+After training and evaluating a checkpoint, enable model synthesis:
+
+```bash
+rid-gpt-chat --checkpoint checkpoints/rid-gpt.json
+```
+
+In this mode, retrieved evidence is included in the prompt and RID-GPT generates the response. The model's answer quality must still be evaluated against the cited sources.
+
+## Framework boundary
+
+RID-GPT consumes RIDPy as its model-development and tool-execution framework. The generic tool registry belongs in the official RID repository; the Tavily integration, chat orchestration, tokenizer, model, training code, and user-facing interface belong here.
+
+If RIDPy needs a framework correction, make and qualify it in the official RID repository first, release a compatible RIDPy version, and then update this repository's dependency. **Never put RID-GPT implementation files into the official RID repository.**
+
+The current integration targets the forthcoming RIDPy 3.1.0 function-tool API. Until that release is published, this branch's CI installs the exact RIDPy framework PR source archive to verify the cross-repository integration.
 
 ## Install
+
+After RIDPy 3.1.0 is published:
 
 ```bash
 python -m pip install -e ".[dev]"
 ```
 
 ## Train
+
+Provide a UTF-8 text corpus:
 
 ```bash
 rid-gpt-train --text data.txt --steps 500 --context-length 32 --model-dim 32 --heads 4 --layers 1
@@ -36,8 +66,5 @@ rid-gpt-generate --checkpoint checkpoints/rid-gpt.json --prompt "Once upon a tim
 
 ## Verification
 
-GitHub Actions is the source of truth for supported Python versions. Passing tests verifies software behavior, not language quality.
+GitHub Actions qualifies the software across Python 3.10–3.14. Passing tests verifies software behavior, not language quality. Model quality requires documented training data, reproducible training runs, held-out next-token loss/perplexity, and evaluation of generated answers.
 
-## Principle
-
-Learn. Improve. Evolve.

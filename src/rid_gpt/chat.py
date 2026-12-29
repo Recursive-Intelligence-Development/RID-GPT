@@ -26,6 +26,7 @@ class ChatResponse:
     answer: str
     sources: tuple[ChatSource, ...]
     model_generated: bool
+    answer_source: str = "retrieval"
 
 
 class RIDChatbot:
@@ -71,6 +72,7 @@ class RIDChatbot:
             raise WebSearchError(result.error or "web search failed")
 
         raw_results = result.output["results"]
+        provider_answer = result.output.get("answer")
         sources = tuple(
             ChatSource(
                 title=item["title"],
@@ -81,14 +83,19 @@ class RIDChatbot:
             for item in raw_results
         )
         if self.model is None:
-            answer = self._retrieval_answer(sources)
+            if isinstance(provider_answer, str) and provider_answer.strip():
+                answer = provider_answer.strip()
+                answer_source = "tavily"
+            else:
+                answer = self._retrieval_answer(sources)
+                answer_source = "retrieval"
             self._remember(question, answer)
-            return ChatResponse(question, answer, sources, False)
+            return ChatResponse(question, answer, sources, False, answer_source)
 
         if not sources:
             answer = "I could not find supporting web evidence for that question."
             self._remember(question, answer)
-            return ChatResponse(question, answer, sources, False)
+            return ChatResponse(question, answer, sources, False, "none")
 
         prompt = self._build_prompt(question, sources, self.history[-6:])
         prompt_ids = self.tokenizer.encode(prompt)[-self.model.config.context_length:]
@@ -97,7 +104,7 @@ class RIDChatbot:
         if not answer:
             answer = "The RID-GPT model did not generate a response for the retrieved context."
         self._remember(question, answer)
-        return ChatResponse(question, answer, sources, True)
+        return ChatResponse(question, answer, sources, True, "rid-gpt")
 
     def _remember(self, question: str, answer: str) -> None:
         self.history.append((question, answer))

@@ -10,9 +10,10 @@ This architecture removes the need for an always-on inference host and avoids pr
 
 ## Runtime
 
-- Primary backend: WebGPU, with capability detection and explicit device/memory errors.
-- Compatibility backend: WebAssembly where a supported, tested implementation is available.
-- No hidden remote inference fallback when WebGPU/WASM is unavailable.
+- First implementation milestone: a JavaScript float64 reference runtime, used to establish correctness and Python parity.
+- Acceleration milestone: WebGPU after the reference implementation passes numerical parity; expose capability and memory errors clearly.
+- Compatibility backend: WebAssembly only when a concrete, tested implementation is available.
+- No hidden remote inference fallback when a local runtime is unavailable.
 - The user can see which local runtime is active and whether the model is loading, ready, generating, or unavailable.
 - Model loading is explicit and cancellable; show artifact size and storage requirements before download.
 - Cache public model artifacts locally using an appropriate browser cache/IndexedDB strategy. Provide a clear way to clear downloaded model data and local conversation data.
@@ -20,7 +21,7 @@ This architecture removes the need for an always-on inference host and avoids pr
 
 ## Model artifact and numerical compatibility
 
-Do not attempt to execute Python or RIDPy directly in the browser. Define a versioned, documented RID-GPT inference artifact exported from a qualified Python checkpoint.
+Do not attempt to execute Python or RIDPy directly in the browser. Export a versioned, documented RID-GPT inference artifact from a qualified Python checkpoint. The initial `.ridgpt` v1 artifact uses an eight-byte magic value, a little-endian header length, canonical UTF-8 JSON metadata, and contiguous little-endian float64 tensor payloads. Metadata records the architecture, model configuration, byte-tokenizer fingerprint, named tensor shapes, offsets, lengths, and SHA-256 checksums.
 
 The artifact must contain:
 - Model architecture/configuration and format version.
@@ -31,7 +32,7 @@ The artifact must contain:
 
 The browser runtime must reject unsupported versions, invalid shapes, mismatched tokenizer/model vocabulary, truncated data, and checksum failures. Never silently reinterpret a checkpoint.
 
-Implement the browser operators to match the actual RID-GPT/RIDPy architecture. Establish Python-vs-browser numerical parity using fixed token inputs and logits before enabling generation. Do not claim parity based only on plausible-looking text.
+Implement the browser operators to match the actual RID-GPT/RIDPy architecture. The first CPU reference runtime supports the current byte-tokenizer Transformer only. Establish Python-vs-browser numerical parity using fixed token inputs and logits before enabling generation. Do not claim WebGPU acceleration or parity based only on plausible-looking text.
 
 Keep the existing JSON V1/V2 checkpoints loadable by Python. Add an explicit export command for the browser artifact; do not replace or mutate source checkpoints. New tokenizer-aware checkpoints must include their tokenizer so the exported browser artifact is self-contained.
 

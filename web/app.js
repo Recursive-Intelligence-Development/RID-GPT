@@ -1,80 +1,221 @@
 (() => {
+  "use strict";
+
   const $ = (id) => document.getElementById(id);
-  const apiInput = $("api-url"), settings = $("settings-panel");
-  const form = $("chat-form"), input = $("message"), send = $("send");
-  const messages = $("messages"), welcome = $("welcome");
-  let apiBase = localStorage.getItem("rid-gpt-api-url") || "";
+  const apiInput = $("api-url");
+  const settings = $("settings-panel");
+  const settingsError = $("settings-error");
+  const form = $("chat-form");
+  const input = $("message");
+  const send = $("send");
+  const messages = $("messages");
+  const welcome = $("welcome");
+  const statusIndicator = $("status-indicator");
+  const statusLabel = $("status-label");
+  const statusDetail = $("status-detail");
+
+  const STORAGE_KEY = "rid-gpt-api-url";
+  const MAX_HISTORY_MESSAGES = 12;
+  let apiBase = readStoredEndpoint();
   let history = [];
+  let requestInFlight = false;
+  let healthController = null;
+
   apiInput.value = apiBase;
 
-  function setStatus(state, label) {
-    const el = $("status-label");
-    el.textContent = label;
-    el.parentElement.className = "status " + state;
+  function readStoredEndpoint() {
+    try { return localStorage.getItem(STORAGE_KEY) || ""; }
+    catch { return ""; }
   }
-  function render(role, content, isError = false) {
+
+  function setStatus(state, label, detail) {
+    statusIndicator.className = "status-indicator" + (state ? " " + state : "");
+    statusLabel.textContent = label;
+    statusDetail.textContent = detail;
+  }
+
+  function endpointIsAllowed(value) {
+    try {
+      const url = new URL(value);
+      const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+      return (url.protocol === "https:" || (local && url.protocol === "http:"))
+        && !url.username && !url.password && !url.search && !url.hash;
+    } catch {
+      return false;
+    }
+  }
+
+  function showSettings(message = "") {
+    settings.classList.remove("hidden");
+    settingsError.textContent = message;
+    apiInput.focus();
+  }
+
+  function closeSettings() {
+    settings.classList.add("hidden");
+    settingsError.textContent = "";
+  }
+
+  function addMessage(role, content, state = "") {
     welcome.classList.add("hidden");
-    const item = document.createElement("div");
-    item.className = "message " + role + (isError ? " error" : "");
+    messages.classList.remove("hidden");
+
+    const item = document.createElement("article");
+    item.className = "message " + role + (state ? " " + state : "");
+    item.setAttribute("aria-label", role === "user" ? "Your message" : "RID-GPT response");
+
     const avatar = document.createElement("div");
     avatar.className = "avatar";
+    avatar.setAttribute("aria-hidden", "true");
     avatar.textContent = role === "user" ? "Y" : "R";
+
     const bubble = document.createElement("div");
     bubble.className = "bubble";
     bubble.textContent = content;
+
     item.append(avatar, bubble);
     messages.append(item);
-    window.scrollTo({top: document.body.scrollHeight, behavior: "smooth"});
+    item.scrollIntoView({ behavior: "smooth", block: "nearest" });
     return item;
   }
-  async function health() {
-    if (!apiBase) { setStatus("", "API not configured"); return; }
+
+  async function checkHealth() {
+    if (!apiBase) {
+      setStatus("", "API not configured", "Connect a RID-GPT server");
+      return;
+    }
+    if (healthController) healthController.abort();
+    healthController = new AbortController();
+    const timeout = setTimeout(() => healthController.abort(), 7000);
+    setStatus("", "Checking connection", apiBase);
+
     try {
-      const response = await fetch(apiBase.replace(/\/$/, "") + "/health", {signal: AbortSignal.timeout(7000)});
-      if (!response.ok) throw new Error("API unavailable");
+      const response = await fetch(apiBase + "/health", {
+        method: "GET",
+        headers: { Accept: "application/json" },
+        signal: healthController.signal
+      });
+      if (!response.ok) throw new Error("Health check returned HTTP " + response.status);
       const data = await response.json();
-      setStatus(data.model_loaded ? "online" : "offline", data.model_loaded ? "Model online" : "API online · model not loaded");
-    } catch { setStatus("offline", "API unreachable"); }
+      if (data.model_loaded === true) {
+        setStatus("online", "Model online", "RID-GPT is ready");
+      } else {
+        setStatus("offline", "Model not loaded", "API reachable · checkpoint unavailable");
+      }
+    } catch (error) {
+      if (error.name !== "AbortError" || !healthController.signal.aborted) {
+        setStatus("offline", "API unreachable", "Check the endpoint and server");
+      } else {
+        setStatus("offline", "Connection timed out", "Check the API server");
+      }
+    } finally {
+      clearTimeout(timeout);
+    }
   }
-  $("settings-toggle").addEventListener("click", () => settings.classList.toggle("hidden"));
-  $("save-api").addEventListener("click", () => {
-    apiBase = apiInput.value.trim().replace(/\/$/, "");
-    localStorage.setItem("rid-gpt-api-url", apiBase);
-    settings.classList.add("hidden");
-    health();
+
+  function saveEndpoint() {
+    const value = apiInput.value.trim().replace(/\/$/, "");
+    if (!value || !endpointIsAllowed(value)) {
+      settingsError.textContent = "Enter a valid HTTPS API URL (HTTP is allowed for localhost only).";
+      return;
+    }
+    apiBase = value;
+    try { localStorage.setItem(STORAGE_KEY, apiBase); }
+    catch { settingsError.textContent = "The browser could not save this setting. Check storage permissions."; return; }
+    closeSettings();
+    checkHealth();
+  }
+
+  function resetConversation() {
+    history = [];
+    messages.replaceChildren();
+    messages.classList.add("hidden");
+    welcome.classList.remove("hidden");
+    input.value = "";
+    input.style.height = "auto";
+    input.focus();
+  }
+
+  async function sendMessage(event) {
+    event.preventDefault();
+    const message = input.value.trim();
+    if (!message || requestInFlight) return;
+
+    if (!apiBase) {
+      showSettings("Connect your RID-GPT API before sending a message.");
+      return;
+    }
+
+    requestInFlight = true;
+    send.disabled = true;
+    addMessage("user", message);
+    input.value = "";
+    input.style.height = "auto";
+    const pending = addMessage("assistant", "Generating a response…", "pending");
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 90000);
+    try {
+      const response = await fetch(apiBase + "/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ message, history }),
+        signal: controller.signal
+      });
+      let data;
+      try { data = await response.json(); }
+      catch { throw new Error("The API returned an unreadable response."); }
+      if (!response.ok) {
+        const detail = typeof data.detail === "string" ? data.detail : "The API returned HTTP " + response.status;
+        throw new Error(detail);
+      }
+      if (typeof data.answer !== "string" || !data.answer.trim()) {
+        throw new Error("RID-GPT returned an empty response.");
+      }
+      pending.classList.remove("pending");
+      pending.querySelector(".bubble").textContent = data.answer;
+      history.push({ role: "user", content: message }, { role: "assistant", content: data.answer });
+      history = history.slice(-MAX_HISTORY_MESSAGES);
+    } catch (error) {
+      pending.classList.remove("pending");
+      pending.classList.add("error");
+      const detail = error.name === "AbortError"
+        ? "The request timed out. The model may still be loading or generating."
+        : error.message;
+      pending.querySelector(".bubble").textContent = "RID-GPT could not respond: " + detail;
+    } finally {
+      clearTimeout(timeout);
+      requestInFlight = false;
+      send.disabled = false;
+      input.focus();
+    }
+  }
+
+  $("settings-toggle").addEventListener("click", () => showSettings());
+  $("mobile-settings").addEventListener("click", () => showSettings());
+  $("settings-close").addEventListener("click", closeSettings);
+  $("save-api").addEventListener("click", saveEndpoint);
+  $("new-chat").addEventListener("click", resetConversation);
+
+  document.querySelectorAll("[data-prompt]").forEach((button) => {
+    button.addEventListener("click", () => {
+      input.value = button.dataset.prompt;
+      input.focus();
+      input.dispatchEvent(new Event("input"));
+    });
   });
-  $("new-chat").addEventListener("click", () => {
-    history = []; messages.replaceChildren(); welcome.classList.remove("hidden"); input.focus();
-  });
-  document.querySelectorAll(".suggestion").forEach(button => button.addEventListener("click", () => {
-    input.value = button.textContent; input.focus();
-  }));
+
   input.addEventListener("input", () => {
     input.style.height = "auto";
     input.style.height = Math.min(input.scrollHeight, 180) + "px";
   });
-  form.addEventListener("submit", async event => {
-    event.preventDefault();
-    const message = input.value.trim();
-    if (!message || send.disabled) return;
-    if (!apiBase) { settings.classList.remove("hidden"); render("assistant", "Set your RID-GPT API endpoint in Settings before sending a message.", true); return; }
-    render("user", message);
-    input.value = ""; input.style.height = "auto"; send.disabled = true;
-    const pending = render("assistant", "Thinking…");
-    try {
-      const response = await fetch(apiBase + "/api/chat", {
-        method: "POST", headers: {"Content-Type":"application/json"},
-        body: JSON.stringify({message, history})
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.detail || "The API returned an error.");
-      pending.querySelector(".bubble").textContent = data.answer;
-      history.push({role:"user",content:message},{role:"assistant",content:data.answer});
-      history = history.slice(-12);
-    } catch (error) {
-      pending.classList.add("error");
-      pending.querySelector(".bubble").textContent = "Couldn't reach RID-GPT: " + error.message;
-    } finally { send.disabled = false; input.focus(); }
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      form.requestSubmit();
+    }
   });
-  health();
+  form.addEventListener("submit", sendMessage);
+
+  checkHealth();
 })();

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from rid_v3.tools import ToolCall, ToolRegistry
+from rid.tools import ToolCall, ToolRegistry
 
 from .generation import generate
 from .model import GPTLanguageModel

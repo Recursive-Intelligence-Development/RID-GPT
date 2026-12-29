@@ -11,6 +11,7 @@ from rid_gpt.browser_export import export_checkpoint
 from rid_gpt.checkpoint import save_checkpoint
 from rid_gpt.config import GPTConfig
 from rid_gpt.model import GPTLanguageModel
+from rid_gpt.generation import generate
 
 
 def test_browser_export_matches_python_reference(tmp_path):
@@ -40,7 +41,11 @@ def test_browser_export_matches_python_reference(tmp_path):
     tokens = [72, 101, 108, 108]
     with no_grad():
         logits = model(model.token_tensor(tokens)).to_flat_list()
-    expected_path.write_text(json.dumps({"tokens": tokens, "logits": logits}), encoding="utf-8")
+    generated = generate(model, tokens, max_new_tokens=3)
+    expected_path.write_text(
+        json.dumps({"tokens": tokens, "logits": logits, "generated": generated}),
+        encoding="utf-8",
+    )
 
     script = Path(__file__).with_name("browser_runtime_test.cjs")
     subprocess.run(

@@ -34,6 +34,7 @@ def train(model: GPTLanguageModel, text: str, *, steps=100, batch_size=4,
     if type(log_every) is not int or log_every <= 0:
         raise ValueError("log_every must be a positive integer")
     tokenizer = ByteTokenizer()
+    model.train(True)
     corpus = tokenizer.encode(text)
     sample_batch(corpus, batch_size, model.config.context_length, seed=seed)
     optimizer = Adam(model.parameters(), learning_rate=learning_rate)

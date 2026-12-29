@@ -145,6 +145,14 @@
           }
         }
         if (cpuBest !== gpuBest) throw new Error("GPU greedy-token parity mismatch");
+        const [cpuGenerated, gpuGenerated] = await Promise.all([
+          Promise.resolve(reference.generate(tokens, 2)),
+          accelerated.generate(tokens, 2)
+        ]);
+        if (cpuGenerated.length !== gpuGenerated.length
+          || cpuGenerated.some((token, index) => token !== gpuGenerated[index])) {
+          throw new Error("GPU multi-step generation parity mismatch");
+        }
       }
       return { engine: accelerated, note: "WebGPU initialized and passed load-time parity checks." };
     } catch (error) {

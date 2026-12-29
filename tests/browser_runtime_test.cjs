@@ -4,6 +4,7 @@ const { webcrypto } = require("node:crypto");
 globalThis.crypto = globalThis.crypto || webcrypto;
 
 const { RIDGPTBrowserEngine } = require("../web/runtime.js");
+const { RIDGPTWebGPUEngine } = require("../web/webgpu.js");
 
 async function main() {
   const [artifactPath, expectedPath] = process.argv.slice(2);
@@ -51,6 +52,12 @@ async function main() {
 
   assert.throws(() => engine.forward([]), /tokenIds must be a non-empty sequence/);
   assert.throws(() => engine.forward([256]), /tokenIds must be a non-empty sequence/);
+  if (!globalThis.navigator || !navigator.gpu) {
+    await assert.rejects(
+      RIDGPTWebGPUEngine.fromArrayBuffer(new ArrayBuffer(0)),
+      /WebGPU is not available/
+    );
+  }
   console.log("browser runtime parity passed for " + comparedLogits + " logits across " + expected.cases.length + " fixtures; corruption checks passed");
 }
 

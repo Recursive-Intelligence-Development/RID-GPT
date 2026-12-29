@@ -38,7 +38,18 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Install package and test dependencies
+      - name: Install RIDPy tool execution runtime from the official framework PR
+        env:
+          RIDPY_REF: fca32ea73b0d2a95b1e0883b21093ded52d3422173823859bf24b1db0ba47e20
+        run: |
+          curl --fail --location --silent --show-error \
+            "https://api.github.com/repos/Recursive-Intelligence-Development/Recursive-Intelligence-Development/tarball/${RIDPY_REF}" \
+            --output ridpy-source.tar.gz
+          mkdir ridpy-source
+          tar -xzf ridpy-source.tar.gz --strip-components=1 -C ridpy-source
+          python -m pip install ./ridpy-source/packages/rid-v3-core
+
+      - name: Install RID-GPT and test dependencies
         working-directory: source
         run: python -m pip install --upgrade pip && python -m pip install -e ".[dev]"
 

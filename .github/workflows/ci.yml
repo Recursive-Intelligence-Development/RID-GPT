@@ -40,7 +40,7 @@ jobs:
 
       - name: Install RIDPy tool execution runtime from the official framework PR
         env:
-          RIDPY_REF: fca32ea73b0d2a95b1e0883b21093ded52d3422173823859bf24b1db0ba47e20
+          RIDPY_REF: 3d96ce77c87e4755c495b634e7bf8146c43d26ec38dedaf42ea7b10a38337ad8
         run: |
           curl --fail --location --silent --show-error \
             "https://api.github.com/repos/Recursive-Intelligence-Development/Recursive-Intelligence-Development/tarball/${RIDPY_REF}" \

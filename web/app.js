@@ -20,6 +20,7 @@
   let history = [];
   let requestInFlight = false;
   let healthController = null;
+  let settingsOpener = null;
 
   apiInput.value = apiBase;
 
@@ -45,15 +46,22 @@
     }
   }
 
-  function showSettings(message = "") {
+  function showSettings(message = "", opener = null) {
+    if (opener) settingsOpener = opener;
     settings.classList.remove("hidden");
+    $("settings-toggle").setAttribute("aria-expanded", "true");
+    $("mobile-settings").setAttribute("aria-expanded", "true");
     settingsError.textContent = message;
     apiInput.focus();
   }
 
   function closeSettings() {
     settings.classList.add("hidden");
+    $("settings-toggle").setAttribute("aria-expanded", "false");
+    $("mobile-settings").setAttribute("aria-expanded", "false");
     settingsError.textContent = "";
+    if (settingsOpener) settingsOpener.focus();
+    settingsOpener = null;
   }
 
   function addMessage(role, content, state = "") {
@@ -200,10 +208,16 @@
     }
   }
 
-  $("settings-toggle").addEventListener("click", () => showSettings());
-  $("mobile-settings").addEventListener("click", () => showSettings());
+  $("settings-toggle").addEventListener("click", (event) => showSettings("", event.currentTarget));
+  $("mobile-settings").addEventListener("click", (event) => showSettings("", event.currentTarget));
   $("settings-close").addEventListener("click", closeSettings);
-  $("save-api").addEventListener("click", saveEndpoint);
+  settings.addEventListener("submit", (event) => {
+    event.preventDefault();
+    saveEndpoint();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !settings.classList.contains("hidden")) closeSettings();
+  });
   $("new-chat").addEventListener("click", resetConversation);
 
   document.querySelectorAll("[data-prompt]").forEach((button) => {

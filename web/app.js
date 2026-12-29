@@ -12,6 +12,7 @@
   const statusIndicator = $("status-indicator");
   const statusLabel = $("status-label");
   const statusDetail = $("status-detail");
+  const availability = document.querySelector(".availability");
   const modelFile = $("model-file");
   const modelUrl = $("model-url");
   const modelProgress = $("model-progress");
@@ -109,9 +110,11 @@
     if (mode === "local") {
       apiToken = "";
       apiTokenInput.value = "";
+      availability.lastChild.textContent = engine ? " LOCAL MODEL READY" : " LOCAL MODEL NOT LOADED";
       setStatus(engine ? "online" : "", engine ? "Local model ready" : "Local model not loaded",
         engine ? engine.runtime : "Choose a trusted .ridgpt artifact");
     } else {
+      availability.lastChild.textContent = " REMOTE ENDPOINT CONNECTED";
       setStatus("online", "Personal endpoint connected", apiBase);
     }
     closeSettings();

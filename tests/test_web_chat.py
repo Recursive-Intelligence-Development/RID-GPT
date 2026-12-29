@@ -121,7 +121,7 @@ def test_model_backed_chat_uses_history_aware_generation(monkeypatch):
         memory_limit_bytes=32 * 1024 * 1024,
     ))
 
-    def fake_generate(model, prompt_ids, max_new_tokens):
+    def fake_generate(model, prompt_ids, max_new_tokens, **kwargs):
         from rid_gpt.tokenizer import ByteTokenizer
         return list(prompt_ids) + ByteTokenizer().encode("Answer grounded in [1].")
 

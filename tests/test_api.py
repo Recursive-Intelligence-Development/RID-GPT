@@ -71,3 +71,13 @@ def test_chat_rejects_invalid_generation_limits(monkeypatch):
             json={"message": "Hello", "max_new_tokens": 10000},
         )
         assert response.status_code == 422
+
+
+def test_personal_endpoint_cors_rejects_wildcard_and_non_origin_urls():
+    import pytest
+
+    with pytest.raises(ValueError, match="wildcard CORS is forbidden"):
+        rid_gpt_api.parse_allowed_origins("*")
+    with pytest.raises(ValueError, match="Invalid exact website origin"):
+        rid_gpt_api.parse_allowed_origins("https://example.com/path")
+    assert rid_gpt_api.parse_allowed_origins("https://example.com") == ["https://example.com"]

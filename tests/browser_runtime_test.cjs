@@ -50,6 +50,24 @@ async function main() {
     /header length is outside supported bounds/
   );
 
+  const view = new DataView(artifact.buffer, artifact.byteOffset, artifact.byteLength);
+  const headerLength = view.getUint32(8, true);
+  const header = JSON.parse(artifact.subarray(12, 12 + headerLength).toString("utf8"));
+  header.tensors[0].offset = 8;
+  const malformedHeader = Buffer.from(JSON.stringify(header), "utf8");
+  const payload = artifact.subarray(12 + headerLength);
+  const malformed = Buffer.alloc(12 + malformedHeader.length + payload.length);
+  artifact.copy(malformed, 0, 0, 8);
+  malformed.writeUInt32LE(malformedHeader.length, 8);
+  malformedHeader.copy(malformed, 12);
+  payload.copy(malformed, 12 + malformedHeader.length);
+  await assert.rejects(
+    RIDGPTBrowserEngine.fromArrayBuffer(
+      malformed.buffer.slice(malformed.byteOffset, malformed.byteOffset + malformed.byteLength)
+    ),
+    /invalid tensor descriptor/
+  );
+
   assert.throws(() => engine.forward([]), /tokenIds must be a non-empty sequence/);
   assert.throws(() => engine.forward([256]), /tokenIds must be a non-empty sequence/);
   if (!globalThis.navigator || !navigator.gpu) {

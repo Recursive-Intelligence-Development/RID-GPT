@@ -47,7 +47,7 @@ def test_javascript_element_references_exist_in_page():
     parser = parse_page()
     html_ids = set(parser.ids)
     source = (WEB / "app.js").read_text(encoding="utf-8")
-    referenced_ids = set(re.findall(r'\\$\\("([^"]+)"\\)', source))
+    referenced_ids = set(re.findall(r'\$\("([^"]+)"\)', source))
     missing = sorted(referenced_ids - html_ids)
     assert not missing, f"JavaScript references missing HTML IDs: {missing}"
 

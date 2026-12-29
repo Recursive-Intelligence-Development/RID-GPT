@@ -211,6 +211,7 @@
     try {
       const cache = "caches" in globalThis ? await caches.open(MODEL_CACHE) : null;
       let cacheNote = "";
+      let shouldCache = false;
       let buffer;
       const cached = cache ? await cache.match(url) : null;
       if (cached) {
@@ -232,6 +233,7 @@
         if (total > MAX_ARTIFACT_BYTES) throw new Error("Model artifact exceeds the 516 MiB download limit.");
         if (!response.body || !response.body.getReader) {
           buffer = await response.arrayBuffer();
+          if (buffer.byteLength > MAX_ARTIFACT_BYTES) throw new Error("Model artifact exceeds the 516 MiB download limit.");
           modelProgress.value = 100;
         } else {
           const reader = response.body.getReader();
@@ -260,20 +262,21 @@
           buffer = joined.buffer;
           modelProgress.value = 100;
         }
-        if (cache) {
-          try {
-            await cache.put(url, new Response(buffer.slice(0), {
-              headers: {
-                "Content-Type": "application/octet-stream",
-                "Content-Length": String(buffer.byteLength)
-              }
-            }));
-          } catch {
-            cacheNote = " The download succeeded, but browser storage could not cache this model.";
-          }
-        }
+        shouldCache = true;
       }
       await initializeModel(buffer, new URL(url).pathname.split("/").pop() || "Downloaded model");
+      if (shouldCache && cache) {
+        try {
+          await cache.put(url, new Response(buffer.slice(0), {
+            headers: {
+              "Content-Type": "application/octet-stream",
+              "Content-Length": String(buffer.byteLength)
+            }
+          }));
+        } catch {
+          cacheNote = " The download succeeded, but browser storage could not cache this model.";
+        }
+      }
       if (cacheNote) modelStatus.textContent += cacheNote;
     } catch (error) {
       if (error.name === "AbortError") {

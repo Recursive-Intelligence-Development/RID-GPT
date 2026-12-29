@@ -1,11 +1,23 @@
 # RID-GPT website
 
-The website in `web/` is a static, responsive chat client. GitHub Pages serves the HTML, CSS and JavaScript; it does not run the language model. A separate host must run the RID-GPT inference API and keep the checkpoint on the server.
+The website in `web/` is a static, responsive interface for a separately hosted RID-GPT inference API. GitHub Pages serves the interface; it does not host or execute the language model.
 
-## Interface
+## Design and product principles
 
-The dark responsive interface provides:
-- A conversation landing screen with prompt starters.
+The interface follows the AVDC v2.0 design checklist:
+- A clear RID-GPT identity, distinct from generic chat-product templates.
+- Editorial hierarchy and restrained technical visual language.
+- Project details that describe the actual implementation and its current status.
+- No fabricated model capabilities, hosted inference, testimonials, or performance claims.
+- Meaningful controls, visible connection state, and clear separation between the interface and inference service.
+- Keyboard access, visible focus, responsive layouts, and reduced-motion support.
+
+The landing page identifies RID-GPT as an implementation in development, built with RIDPy. Suggested prompts are starting points only; generated responses depend on the checkpoint loaded by the configured API.
+
+## Interface behavior
+
+The client provides:
+- A responsive landing screen and suggested prompt starters.
 - A configurable RID-GPT API endpoint.
 - A health indicator that distinguishes an unreachable API from an API with no loaded checkpoint.
 - Conversation history sent with each request, bounded to the latest six turns.
@@ -14,11 +26,11 @@ The dark responsive interface provides:
 - Stale health-check protection so an older request cannot overwrite the latest connection state.
 - Safe text rendering; model output is inserted as text, never interpreted as HTML.
 
-The endpoint is saved in browser local storage. The interface accepts HTTPS URLs and HTTP only for localhost development. Do not place private API credentials in browser-side code. The client uses `textContent` for model output; it does not interpret model responses as HTML.
+The endpoint is saved in browser local storage. The interface accepts HTTPS URLs and HTTP only for localhost development. Do not place private API credentials in browser-side code. The client uses `textContent` for model output and does not interpret model responses as HTML.
 
 ## GitHub Pages
 
-The `Deploy RID-GPT website` workflow publishes `web/` when changes reach `main`. In repository settings, set **Pages → Build and deployment → Source** to **GitHub Actions**. The deployment workflow is restricted to the main branch; changes on feature branches do not publish the site.
+The `Deploy RID-GPT website` workflow publishes the static contents of `web/`. The repository's Pages source must be set to **GitHub Actions**. Deployment triggers and allowed branches are controlled by `.github/workflows/pages.yml` and the `github-pages` environment's deployment-branch policy; a successful workflow run is required before treating a change as published.
 
 ## Run the inference API
 
@@ -40,7 +52,7 @@ The API exposes `GET /health` and `POST /api/chat`. The browser sends recent con
 
 ## Model capability
 
-The Alice-trained byte-level checkpoint is a training baseline, not a general-purpose assistant. The interface must not imply that it has capabilities that have not been demonstrated. The API returns RID-GPT model output and does not silently substitute another model provider.
+The Alice-trained byte-level checkpoint is a training baseline, not a general-purpose assistant. The interface must not imply capabilities that have not been demonstrated. The API returns RID-GPT model output and does not silently substitute another model provider.
 
 ## Website checks
 

@@ -103,7 +103,11 @@
       const bBuffer = makeInput(bias32);
       const yBuffer = this.device.createBuffer({
         size: Math.max(4, outputBytes),
-        usage: OUTPUT | GPUBufferUsage.MAP_READ
+        usage: OUTPUT
+      });
+      const readBuffer = this.device.createBuffer({
+        size: Math.max(4, outputBytes),
+        usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST
       });
       try {
         const bindGroup = this.device.createBindGroup({
@@ -121,16 +125,18 @@
         pass.setBindGroup(0, bindGroup);
         pass.dispatchWorkgroups(Math.ceil(count / 64));
         pass.end();
+        encoder.copyBufferToBuffer(yBuffer, 0, readBuffer, 0, outputBytes);
         this.device.queue.submit([encoder.finish()]);
-        await yBuffer.mapAsync(GPUMapMode.READ);
-        const mapped = new Float32Array(yBuffer.getMappedRange()).slice();
-        yBuffer.unmap();
+        await readBuffer.mapAsync(GPUMapMode.READ);
+        const mapped = new Float32Array(readBuffer.getMappedRange()).slice(0, count);
+        readBuffer.unmap();
         return Float64Array.from(mapped);
       } finally {
         xBuffer.destroy();
         wBuffer.destroy();
         bBuffer.destroy();
         yBuffer.destroy();
+        readBuffer.destroy();
       }
     }
 

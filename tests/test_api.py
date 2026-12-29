@@ -25,6 +25,7 @@ def test_health_and_chat_require_personal_endpoint_bearer_auth(tmp_path, monkeyp
 
     with TestClient(rid_gpt_api.app) as client:
         assert client.get("/health").status_code == 401
+        assert client.get("/health", headers={"Authorization": "Bearer wrong-token-value-which-is-long-enough"}).status_code == 401
         assert client.post("/api/chat", json={"message": "Hello"}).status_code == 401
         headers = {"Authorization": "Bearer rid-gpt-personal-secret-value-1234567890"}
         health = client.get("/health", headers=headers)

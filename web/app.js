@@ -21,6 +21,7 @@
   const apiTokenInput = $("api-token");
 
   const MODEL_CACHE = "rid-gpt-public-models-v1";
+  const MAX_ARTIFACT_BYTES = 516 * 1024 * 1024;
   const MAX_HISTORY_MESSAGES = 12;
   let engine = null;
   let mode = "local";
@@ -164,6 +165,8 @@
   }
 
   async function initializeModel(buffer, label) {
+    if (buffer.byteLength > MAX_ARTIFACT_BYTES) throw new Error("Model artifact exceeds the 516 MiB download limit.");
+    if (engine && engine.runtime === "webgpu-f32-hybrid") engine.dispose();
     modelStatus.textContent = "Verifying model artifact and loading local runtime…";
     setStatus("", "Loading local model", label);
     const reference = await RIDGPTBrowserRuntime.RIDGPTBrowserEngine.fromArrayBuffer(buffer);
@@ -179,6 +182,7 @@
   async function loadSelectedFile(file) {
     if (!file) return;
     try {
+      if (file.size > MAX_ARTIFACT_BYTES) throw new Error("Model artifact exceeds the 516 MiB file limit.");
       modelStatus.textContent = "Reading " + file.name + "…";
       const buffer = await file.arrayBuffer();
       await initializeModel(buffer, file.name);
@@ -208,7 +212,9 @@
       const cached = cache ? await cache.match(url) : null;
       if (cached) {
         modelStatus.textContent = "Loading cached model artifact…";
-        buffer = await cached.arrayBuffer();
+        const cachedBlob = await cached.blob();
+        if (cachedBlob.size > MAX_ARTIFACT_BYTES) throw new Error("Cached model artifact exceeds the 516 MiB limit.");
+        buffer = await cachedBlob.arrayBuffer();
         modelProgress.value = 100;
       } else {
         modelStatus.textContent = "Downloading model artifact…";
@@ -220,6 +226,7 @@
         });
         if (!response.ok) throw new Error("Model download returned HTTP " + response.status);
         const total = Number(response.headers.get("content-length")) || 0;
+        if (total > MAX_ARTIFACT_BYTES) throw new Error("Model artifact exceeds the 516 MiB download limit.");
         if (!response.body || !response.body.getReader) {
           buffer = await response.arrayBuffer();
           modelProgress.value = 100;
@@ -232,6 +239,10 @@
             if (part.done) break;
             chunks.push(part.value);
             received += part.value.byteLength;
+            if (received > MAX_ARTIFACT_BYTES) {
+              await reader.cancel();
+              throw new Error("Model artifact exceeds the 516 MiB download limit.");
+            }
             if (total > 0) modelProgress.value = Math.min(100, received / total * 100);
             modelStatus.textContent = total > 0
               ? "Downloading " + (received / 1048576).toFixed(1) + " / " + (total / 1048576).toFixed(1) + " MB"
@@ -249,7 +260,10 @@
         if (cache) {
           try {
             await cache.put(url, new Response(buffer.slice(0), {
-              headers: { "Content-Type": "application/octet-stream" }
+              headers: {
+                "Content-Type": "application/octet-stream",
+                "Content-Length": String(buffer.byteLength)
+              }
             }));
           } catch {
             modelStatus.textContent = "Download complete; browser storage could not cache this model. ";
@@ -272,6 +286,7 @@
 
   async function clearCachedModel() {
     if ("caches" in globalThis) await caches.delete(MODEL_CACHE);
+    if (engine && engine.runtime === "webgpu-f32-hybrid") engine.dispose();
     engine = null;
     modelFile.value = "";
     modelProgress.value = 0;

@@ -51,10 +51,10 @@ class ChatRequest(BaseModel):
 def require_personal_endpoint_auth(authorization: str | None) -> None:
     """Require the per-endpoint bearer secret; a URL is never an identity."""
     expected = os.environ.get("RID_GPT_API_TOKEN", "")
-    if not expected:
+    if len(expected) < 32:
         raise HTTPException(
             status_code=503,
-            detail="Personal endpoint authentication is not configured.",
+            detail="Personal endpoint authentication requires a configured token of at least 32 characters.",
         )
     scheme, separator, supplied = (authorization or "").partition(" ")
     if not separator or scheme.lower() != "bearer" or not hmac.compare_digest(supplied, expected):

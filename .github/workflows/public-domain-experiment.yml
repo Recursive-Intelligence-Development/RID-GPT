@@ -2,7 +2,7 @@ name: Public-domain training experiment
 
 on:
   push:
-    branches: ["main", "feat/**"]
+    branches: ["main", "feat/**", "fix/**"]
     paths:
       - "src/rid_gpt/**"
       - "experiments/**"
@@ -20,7 +20,7 @@ concurrency:
 jobs:
   train-and-evaluate:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Download RID-GPT source archive
         env:
@@ -84,7 +84,34 @@ jobs:
             --output artifacts/alice-generated-samples.json --tokens 120 \
             --temperature 0.8 --top-k 40 --seed 17
 
+      - name: Reject degenerate generated text
+        working-directory: source
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("artifacts/alice-generated-samples.json").read_text(encoding="utf-8"))
+          samples = report.get("samples", [])
+          if not samples:
+              raise SystemExit("generation quality gate failed: no samples were produced")
+          failures = []
+          for index, sample in enumerate(samples, 1):
+              generated = sample.get("generated_text", "")
+              metrics = sample.get("metrics", {})
+              if not generated.strip():
+                  failures.append(f"sample {index}: whitespace-only output")
+              if metrics.get("repeated_4gram_fraction", 1.0) >= 0.95:
+                  failures.append(f"sample {index}: severe 4-gram repetition")
+              if metrics.get("distinct_1", 0.0) < 0.02:
+                  failures.append(f"sample {index}: near-zero byte diversity")
+              print(f"sample {index}: {generated[:180]!r} metrics={metrics}")
+          if failures:
+              raise SystemExit("generation quality gate failed:\n" + "\n".join(failures))
+          print(f"generation quality gate passed for {len(samples)} samples")
+          PY
+
       - name: Upload reproducible experiment artifacts
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: rid-gpt-alice-baseline-${{ github.sha }}

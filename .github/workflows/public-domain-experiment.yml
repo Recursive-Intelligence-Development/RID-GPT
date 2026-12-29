@@ -71,7 +71,7 @@ jobs:
         working-directory: source
         run: |
           rid-gpt-train --text data/alice.txt --checkpoint artifacts/alice-baseline.json \
-            --experiment-name alice-byte-baseline --steps 60 --batch-size 1 \
+            --experiment-name alice-byte-baseline --steps 240 --batch-size 2 \
             --context-length 32 --model-dim 32 --heads 4 --layers 1 \
             --learning-rate 0.001 --validation-fraction 0.1 \
             --evaluation-batches 8 --seed 17
@@ -81,7 +81,8 @@ jobs:
         run: |
           rid-gpt-evaluate --checkpoint artifacts/alice-baseline.json \
             --prompts experiments/prompts.json \
-            --output artifacts/alice-generated-samples.json --tokens 120
+            --output artifacts/alice-generated-samples.json --tokens 120 \
+            --temperature 0.8 --top-k 40 --seed 17
 
       - name: Upload reproducible experiment artifacts
         uses: actions/upload-artifact@v4

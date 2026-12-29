@@ -77,7 +77,7 @@ def chat_main():
         max_results=args.max_results,
         max_new_tokens=args.max_new_tokens,
     )
-    mode = "trained RID-GPT model + web evidence" if model else "web retrieval bootstrap"
+    mode = "trained RID-GPT model + web evidence" if model else "Tavily web-answer bootstrap"
     print(f"RID-GPT ({mode}). Ask a question; enter /exit to quit.")
 
     while True:

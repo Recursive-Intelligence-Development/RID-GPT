@@ -74,6 +74,8 @@ def test_connection_settings_are_keyboard_submittable():
     assert '<section class="settings-panel hidden" id="settings-panel"' in source
     assert 'id="use-remote"' in source
     assert 'id="use-local"' in source
+    assert 'id="clear-history"' in source
+    assert 'id="clear-model"' in source
     assert 'addEventListener("click", useRemoteMode)' in script
     assert 'event.key === "Escape"' in script
 

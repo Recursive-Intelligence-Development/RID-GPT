@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080b12">
+  <meta name="description" content="Chat with RID-GPT, a language model built with RIDPy.">
+  <title>RID-GPT — Chat</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="RID-GPT home"><span class="brand-mark">R</span><span>RID<span class="muted">-GPT</span></span></a>
+      <div class="status"><i id="status-dot"></i><span id="status-label">Connecting…</span></div>
+      <button class="icon-button" id="settings-toggle" aria-label="Settings" title="Settings">⚙</button>
+    </header>
+
+    <section class="settings hidden" id="settings-panel">
+      <label for="api-url">RID-GPT API endpoint</label>
+      <div class="settings-row"><input id="api-url" type="url" placeholder="https://your-rid-gpt-api.example.com"><button id="save-api">Save</button></div>
+      <p>The GitHub Pages site is the interface. A running RID-GPT API is required to generate replies.</p>
+    </section>
+
+    <section class="chat" aria-label="Chat">
+      <div class="welcome" id="welcome">
+        <div class="hero-mark">R</div>
+        <p class="eyebrow">LEARN · IMPROVE · EVOLVE</p>
+        <h1>What are we<br><span>thinking about?</span></h1>
+        <p class="intro">A language model built with RIDPy. Start a conversation below.</p>
+        <div class="suggestions">
+          <button class="suggestion">Explain how transformers work</button>
+          <button class="suggestion">Help me understand a new idea</button>
+          <button class="suggestion">Write a Python example</button>
+        </div>
+      </div>
+      <div class="messages" id="messages" aria-live="polite"></div>
+    </section>
+
+    <form class="composer" id="chat-form">
+      <textarea id="message" rows="1" maxlength="4000" placeholder="Message RID-GPT…" aria-label="Message RID-GPT"></textarea>
+      <div class="composer-bottom"><span id="hint">RID-GPT can make mistakes. Verify important information.</span><button class="send" id="send" type="submit" aria-label="Send message">↑</button></div>
+    </form>
+    <footer>RID-GPT · Built with RIDPy <button id="new-chat">New conversation</button></footer>
+  </main>
+  <script src="./app.js"></script>
+</body>
+</html>

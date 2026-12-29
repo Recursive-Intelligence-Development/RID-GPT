@@ -34,6 +34,24 @@ rid-gpt-chat --checkpoint checkpoints/rid-gpt.json
 
 In this mode, retrieved evidence is included in the prompt and RID-GPT generates the response. The CLI labels the response as RID-GPT-generated and prints the supporting source URLs. The model's answer quality must still be evaluated against the cited sources.
 
+## Train and evaluate
+
+Provide a UTF-8 text corpus. The trainer creates a deterministic contiguous training/held-out split, reports training and validation cross-entropy during training, and saves a machine-readable report beside the checkpoint:
+
+```bash
+rid-gpt-train --text data.txt --steps 500 --context-length 32 --model-dim 32 --heads 4 --layers 1 --seed 17
+```
+
+The default held-out fraction is 10%. Adjust it with `--validation-fraction`; `--evaluation-batches` controls the number of deterministic held-out batches per evaluation. The report file is `checkpoints/rid-gpt.json.training.json` and records the corpus SHA-256, split sizes, model/training configuration, final training loss, held-out loss, and held-out perplexity.
+
+Generate from the resulting checkpoint:
+
+```bash
+rid-gpt-generate --checkpoint checkpoints/rid-gpt.json --prompt "Once upon a time" --tokens 80
+```
+
+The current checkpoint format restores model parameters for inference. It does not yet save optimizer state for exact training resumption.
+
 ## Framework boundary
 
 RID-GPT consumes RIDPy as its model-development and tool-execution framework. The generic tool registry belongs in the official RID repository; the Tavily integration, chat orchestration, tokenizer, model, training code, and user-facing interface belong here.
@@ -50,21 +68,6 @@ After RIDPy 3.1.0 is published:
 python -m pip install -e ".[dev]"
 ```
 
-## Train
-
-Provide a UTF-8 text corpus:
-
-```bash
-rid-gpt-train --text data.txt --steps 500 --context-length 32 --model-dim 32 --heads 4 --layers 1
-```
-
-## Generate
-
-```bash
-rid-gpt-generate --checkpoint checkpoints/rid-gpt.json --prompt "Once upon a time" --tokens 80
-```
-
 ## Verification
 
-GitHub Actions qualifies the software across Python 3.10–3.14. Passing tests verifies software behavior, not language quality. Model quality requires documented training data, reproducible training runs, held-out next-token loss/perplexity, and evaluation of generated answers.
-
+GitHub Actions qualifies the software across Python 3.10–3.14. Passing tests verifies software behavior, not language quality. Model quality requires documented training data, reproducible training runs, held-out loss/perplexity, and evaluation of generated answers.

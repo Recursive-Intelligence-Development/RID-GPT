@@ -32,10 +32,10 @@ class ChatResponse:
 class RIDChatbot:
     """Search-backed chatbot with an optional trained RID-GPT answer model.
 
-    Without a checkpoint, the bootstrap mode returns source-grounded snippets
-    directly and explicitly marks the response as retrieval-only. With a
-    trained model, retrieved evidence is added to the prompt and RID-GPT
-    generates the answer.
+    Without a checkpoint, Tavily supplies a basic web-synthesized answer with
+    supporting source results; this is explicitly attributed to the provider,
+    not to RID-GPT. With a trained model, retrieved evidence is added to the
+    prompt and RID-GPT generates the answer.
     """
 
     def __init__(

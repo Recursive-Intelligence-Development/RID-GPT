@@ -13,6 +13,18 @@ RID-GPT is the first language-model implementation built with RIDPy. Its model, 
 
 This is a compact trainable baseline, not a pretrained general-purpose assistant or a claim of ChatGPT-scale capability.
 
+## Private browser inference (in progress)
+
+RID-GPT is being moved toward on-device inference so users do not need to keep a Python inference server running. A trained Python checkpoint can be exported to a versioned `.ridgpt` artifact:
+
+```bash
+rid-gpt-export-browser --checkpoint checkpoints/model.json --output web/models/model.ridgpt
+```
+
+The first browser runtime is a JavaScript float64 reference implementation. It verifies artifact and tensor checksums, validates model shapes and tokenizer identity, and runs inference locally. CI compares its logits with the Python RID-GPT model. WebGPU acceleration, WASM fallback, browser model management, and the final privacy-focused interface are follow-up implementation work; they are not claimed as complete yet.
+
+The browser model artifact is a public static download. Prompts and generated responses are not part of that download and must remain on-device. Users should only download model artifacts from a source they trust.
+
 ## Web-backed chatbot
 
 RID-GPT uses RIDPy's function-tool execution API to call a web-search provider and return source snippets and URLs. The search adapter currently uses Tavily:

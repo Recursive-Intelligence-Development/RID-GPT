@@ -88,7 +88,7 @@ def test_mobile_layout_exposes_new_conversation_control():
 
 def test_new_conversation_cancels_in_flight_generation():
     source = (WEB / "app.js").read_text(encoding="utf-8")
-    assert "activeController.abort()" in source
+    assert "active.abort()" in source
     assert "if (chatController === controller)" in source
 
 

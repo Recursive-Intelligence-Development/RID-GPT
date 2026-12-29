@@ -61,7 +61,7 @@ jobs:
 
       - name: Check browser runtime JavaScript syntax
         working-directory: source
-        run: node --check web/runtime.js && node --check tests/browser_runtime_test.cjs
+        run: node --check web/runtime.js && node --check web/webgpu.js && node --check tests/browser_runtime_test.cjs
 
       - name: Run tests
         working-directory: source

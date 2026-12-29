@@ -12,7 +12,7 @@ import json
 import struct
 from pathlib import Path
 
-from rid_v3.nn import Parameter
+from rid_v3.nn import Module, Parameter
 
 from .checkpoint import load_checkpoint
 
@@ -34,7 +34,7 @@ def _named_parameters(model):
         elif isinstance(value, (tuple, list)):
             for index, child in enumerate(value):
                 visit(child, f"{path}.{index}" if path else str(index))
-        elif hasattr(value, "__dict__") and value.__class__.__module__.startswith("rid_v3"):
+        elif isinstance(value, Module):
             for name, child in vars(value).items():
                 if name.startswith("_"):
                     continue

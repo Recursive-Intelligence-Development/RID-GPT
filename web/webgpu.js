@@ -18,8 +18,10 @@
       this.header = reference.header;
       this.tensors = reference.tensors;
       this.device = device;
+      this.reference = reference;
       this.runtime = "webgpu-f32-hybrid";
       this.lost = false;
+      this.failed = false;
       this.pipelines = new Map();
       this.device.lost.then(() => {
         this.lost = true;
@@ -135,6 +137,9 @@
         const mapped = new Float32Array(readBuffer.getMappedRange()).slice(0, count);
         readBuffer.unmap();
         return Float64Array.from(mapped);
+      } catch (error) {
+        this.failed = true;
+        throw error;
       } finally {
         xBuffer.destroy();
         wBuffer.destroy();

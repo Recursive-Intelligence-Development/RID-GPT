@@ -4,50 +4,52 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#080b12">
-  <meta name="description" content="RID-GPT — a language model built with RIDPy.">
-  <title>RID-GPT</title>
+  <meta name="description" content="RID-GPT — an evolving language-model implementation built with RIDPy.">
+  <title>RID-GPT — Model interface</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
   <div class="app-shell">
-    <aside class="sidebar" aria-label="Conversation controls">
+    <aside class="sidebar" aria-label="RID-GPT navigation">
       <a class="brand" href="./" aria-label="RID-GPT home">
-        <span class="brand-symbol" aria-hidden="true">R</span>
-        <span>RID<span class="brand-light">-GPT</span></span>
+        <span class="brand-symbol" aria-hidden="true">R<span>/</span></span>
+        <span class="brand-name">RID<span>-GPT</span></span>
       </a>
-      <button class="new-chat" id="new-chat" type="button">
-        <span aria-hidden="true">＋</span> New conversation
-      </button>
-      <div class="sidebar-note">
-        <span class="note-label">FRAMEWORK</span>
-        <strong>Built with RIDPy</strong>
-        <p>A model-development framework for building, training and evolving AI.</p>
+      <div class="project-index"><span>MODEL SYSTEM</span><strong>01 <i>/</i> LANGUAGE</strong></div>
+      <button class="new-chat" id="new-chat" type="button"><span aria-hidden="true">＋</span> New session</button>
+      <div class="sidebar-rule"></div>
+      <div class="sidebar-section">
+        <span class="section-label">FOUNDATION</span>
+        <a class="foundation-link" href="https://github.com/Recursive-Intelligence-Development/Recursive-Intelligence-Development" target="_blank" rel="noreferrer">
+          <span class="foundation-mark">R</span><span><strong>RIDPy</strong><small>Model development framework</small></span><span class="external-mark" aria-hidden="true">↗</span>
+        </a>
       </div>
       <div class="sidebar-bottom">
         <span class="status-indicator" id="status-indicator" aria-hidden="true"></span>
         <div class="status-copy" role="status" aria-live="polite" aria-atomic="true">
           <strong id="status-label">API not configured</strong>
-          <span id="status-detail">Connect a RID-GPT server</span>
+          <span id="status-detail">Connect an inference server</span>
         </div>
         <button class="icon-button" id="settings-toggle" type="button" aria-label="Connection settings" aria-controls="settings-panel" aria-expanded="false" title="Connection settings">⚙</button>
       </div>
+      <div class="sidebar-footnote">LEARN / IMPROVE / EVOLVE</div>
     </aside>
 
     <main class="main-panel">
       <header class="mobile-header">
-        <a class="brand" href="./"><span class="brand-symbol" aria-hidden="true">R</span><span>RID<span class="brand-light">-GPT</span></span></a>
+        <a class="brand" href="./"><span class="brand-symbol" aria-hidden="true">R<span>/</span></span><span class="brand-name">RID<span>-GPT</span></span></a>
         <div class="mobile-actions">
-          <button class="mobile-new-chat" id="mobile-new-chat" type="button">＋ <span>New chat</span></button>
+          <button class="mobile-new-chat" id="mobile-new-chat" type="button">＋ <span>New session</span></button>
           <button class="icon-button" id="mobile-settings" type="button" aria-label="Connection settings" aria-controls="settings-panel" aria-expanded="false">⚙</button>
         </div>
       </header>
 
       <form class="settings-panel hidden" id="settings-panel" aria-labelledby="settings-title">
         <div class="settings-heading">
-          <div><span class="eyebrow">CONNECTION</span><h2 id="settings-title">Connect your model</h2></div>
+          <div><span class="eyebrow">SYSTEM / CONNECTION</span><h2 id="settings-title">Connect inference</h2></div>
           <button class="icon-button close-settings" id="settings-close" type="button" aria-label="Close settings">×</button>
         </div>
         <label for="api-url">RID-GPT API base URL</label>
@@ -55,36 +57,55 @@
           <input id="api-url" type="url" inputmode="url" autocomplete="url" placeholder="https://your-rid-gpt-api.example.com">
           <button class="primary-button" id="save-api" type="submit">Save endpoint</button>
         </div>
-        <p class="settings-help">Use the public HTTPS address of your RID-GPT inference server. For local development, http://localhost is supported. GitHub Pages hosts this interface; inference runs on your API server.</p>
+        <p class="settings-help">GitHub Pages serves this interface. Model inference runs separately on your RID-GPT API server. HTTPS is required, except for localhost development.</p>
         <p class="settings-error" id="settings-error" role="alert"></p>
       </form>
 
       <section class="conversation" aria-label="RID-GPT conversation">
         <div class="welcome" id="welcome">
-          <div class="welcome-orbit" aria-hidden="true"><span>R</span></div>
-          <p class="eyebrow">LEARN · IMPROVE · EVOLVE</p>
-          <h1>Ideas begin<br><span>with a question.</span></h1>
-          <p class="welcome-copy">Meet RID-GPT, a language model built with RIDPy.<br>Choose a starting point or ask your own question.</p>
+          <div class="hero-topline"><span>RID-GPT / 001</span><span>LANGUAGE MODEL INTERFACE</span></div>
+          <div class="hero-layout">
+            <div class="hero-copy">
+              <p class="eyebrow">AN IMPLEMENTATION IN PROGRESS</p>
+              <h1>Intelligence is<br><em>built,</em> not declared.</h1>
+              <p class="welcome-copy">RID-GPT is a language-model implementation built with RIDPy. This interface connects to the model you run—not a hidden hosted substitute.</p>
+              <div class="hero-actions">
+                <span class="availability"><i aria-hidden="true"></i> INFERENCE ENDPOINT REQUIRED</span>
+              </div>
+            </div>
+            <aside class="hero-aside" aria-label="Project details">
+              <span class="aside-index">PROJECT NOTE / 01</span>
+              <p>One model. An evolving implementation. Measured by what it can actually do.</p>
+              <div class="aside-rule"></div>
+              <dl>
+                <div><dt>FRAMEWORK</dt><dd>RIDPy</dd></div>
+                <div><dt>INTERFACE</dt><dd>RID-GPT Web</dd></div>
+                <div><dt>STATUS</dt><dd>In development</dd></div>
+              </dl>
+            </aside>
+          </div>
+          <div class="explore-heading"><div><span class="eyebrow">START A SESSION</span><h2>Choose a direction.</h2></div><span class="explore-count">01 — 03</span></div>
           <div class="prompt-grid" aria-label="Suggested prompts">
-            <button class="prompt-card" type="button" data-prompt="Explain how transformer language models work.">
-              <span class="prompt-icon" aria-hidden="true">⌘</span><span><strong>Understand AI</strong><small>How do transformers work?</small></span><span class="prompt-arrow" aria-hidden="true">↗</span>
+            <button class="prompt-card" type="button" data-prompt="Explain how transformer language models work, step by step.">
+              <span class="prompt-number">01</span><span class="prompt-content"><strong>Understand a model</strong><small>Explore transformer architecture</small></span><span class="prompt-arrow" aria-hidden="true">↗</span>
             </button>
-            <button class="prompt-card" type="button" data-prompt="Teach me a useful Python concept with an example.">
-              <span class="prompt-icon" aria-hidden="true">⟨/⟩</span><span><strong>Build with code</strong><small>Explore a Python concept</small></span><span class="prompt-arrow" aria-hidden="true">↗</span>
+            <button class="prompt-card" type="button" data-prompt="Teach me a useful Python concept with a clear example.">
+              <span class="prompt-number">02</span><span class="prompt-content"><strong>Work through code</strong><small>Learn a Python concept</small></span><span class="prompt-arrow" aria-hidden="true">↗</span>
             </button>
-            <button class="prompt-card" type="button" data-prompt="Help me break down a difficult idea into clear steps.">
-              <span class="prompt-icon" aria-hidden="true">✳</span><span><strong>Explore an idea</strong><small>Make a complex topic clear</small></span><span class="prompt-arrow" aria-hidden="true">↗</span>
+            <button class="prompt-card" type="button" data-prompt="Help me break down a difficult technical idea into clear steps.">
+              <span class="prompt-number">03</span><span class="prompt-content"><strong>Unpack an idea</strong><small>Turn complexity into steps</small></span><span class="prompt-arrow" aria-hidden="true">↗</span>
             </button>
           </div>
+          <p class="welcome-footnote">Prompts are starting points. Responses depend on the checkpoint loaded by your connected API.</p>
         </div>
         <div class="messages hidden" id="messages" aria-live="polite" aria-relevant="additions text"></div>
       </section>
 
       <section class="composer-wrap" aria-label="Message composer">
         <form class="composer" id="chat-form">
-          <textarea id="message" rows="1" maxlength="2000" placeholder="Message RID-GPT…" aria-label="Message RID-GPT"></textarea>
+          <textarea id="message" rows="1" maxlength="2000" placeholder="Write a message…" aria-label="Message RID-GPT"></textarea>
           <div class="composer-footer">
-            <span class="composer-hint">Shift + Enter for a new line</span>
+            <span class="composer-hint">ENTER TO SEND <i>·</i> SHIFT + ENTER FOR NEW LINE</span>
             <button class="send-button" id="send" type="submit" aria-label="Send message" title="Send message"><span aria-hidden="true">↑</span></button>
           </div>
         </form>

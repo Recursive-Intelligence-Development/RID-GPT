@@ -7,6 +7,7 @@ import json
 import os
 from typing import Any, Callable
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 from rid_v3.tools import ToolRegistry, ToolSpec
@@ -51,6 +52,8 @@ class TavilySearchProvider:
         opener: Callable[..., Any] = urlopen,
     ) -> None:
         self.api_key = api_key or os.environ.get("TAVILY_API_KEY")
+        if self.api_key is not None and (not isinstance(self.api_key, str) or not self.api_key.strip()):
+            raise WebSearchConfigurationError("api_key must be a non-empty string")
         if type(timeout) not in (int, float) or timeout <= 0:
             raise ValueError("timeout must be a positive number")
         self.timeout = float(timeout)
@@ -111,8 +114,11 @@ class TavilySearchProvider:
             content = item.get("content")
             if not all(isinstance(value, str) and value for value in (title, url, content)):
                 continue
+            parsed_url = urlsplit(url)
+            if parsed_url.scheme not in {"http", "https"} or not parsed_url.netloc:
+                continue
             score = item.get("score")
-            if type(score) not in (int, float):
+            if type(score) not in (int, float) or (type(score) is float and not __import__("math").isfinite(score)):
                 score = None
             published = item.get("published_date")
             results.append(WebSearchResult(

@@ -1,8 +1,7 @@
 from rid_gpt import GPTConfig, GPTLanguageModel
-from rid_gpt.loss import next_token_cross_entropy
+from rid_gpt.data import split_text
+from rid_gpt.evaluation import evaluate, perplexity
 from rid_gpt.training import train
-from rid_v3.autograd import backward
-from rid_v3.dtype import DType
 
 
 def tiny_model():
@@ -13,6 +12,10 @@ def tiny_model():
 
 
 def test_forward_shape_and_causal_training_step():
+    from rid_gpt.loss import next_token_cross_entropy
+    from rid_v3.autograd import backward
+    from rid_v3.dtype import DType
+
     model = tiny_model()
     x = model.engine.tensor([1, 2, 3, 4], (1, 4), dtype=DType.INT64)
     y = model.engine.tensor([2, 3, 4, 5], (1, 4), dtype=DType.INT64)
@@ -32,3 +35,22 @@ def test_training_changes_parameters():
     assert history[0] > 0
     assert len(history) == 2
     assert before != after
+
+
+def test_split_text_is_contiguous_and_deterministic():
+    train_text, validation_text = split_text("abcdefghij" * 10, 0.2)
+    assert train_text == "abcdefgh" * 10
+    assert validation_text == "ij" * 10
+    assert train_text + validation_text == "abcdefghij" * 10
+
+
+def test_evaluation_is_deterministic_and_restores_training_mode():
+    model = tiny_model()
+    model.train(True)
+    text = "validation corpus with enough bytes to sample batches repeatedly"
+    first = evaluate(model, text, batch_size=1, batches=2, seed=91)
+    second = evaluate(model, text, batch_size=1, batches=2, seed=91)
+    assert first == second
+    assert first > 0
+    assert model.training is True
+    assert perplexity(first) >= 1.0

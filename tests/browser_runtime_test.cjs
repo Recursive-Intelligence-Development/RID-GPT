@@ -13,18 +13,45 @@ async function main() {
   const engine = await RIDGPTBrowserEngine.fromArrayBuffer(
     artifact.buffer.slice(artifact.byteOffset, artifact.byteOffset + artifact.byteLength)
   );
-  const actual = engine.forward(expected.tokens).data;
-  assert.equal(actual.length, expected.logits.length);
-  for (let index = 0; index < actual.length; index += 1) {
-    const difference = Math.abs(actual[index] - expected.logits[index]);
-    assert.ok(
-      difference <= 1e-8 * Math.max(1, Math.abs(expected.logits[index])),
-      "logit mismatch at index " + index + ": " + actual[index] + " vs " + expected.logits[index]
-    );
+
+  let comparedLogits = 0;
+  for (const fixture of expected.cases) {
+    const actual = engine.forward(fixture.tokens).data;
+    assert.equal(actual.length, fixture.logits.length);
+    for (let index = 0; index < actual.length; index += 1) {
+      const difference = Math.abs(actual[index] - fixture.logits[index]);
+      assert.ok(
+        difference <= 1e-8 * Math.max(1, Math.abs(fixture.logits[index])),
+        "logit mismatch at index " + index + ": " + actual[index] + " vs " + fixture.logits[index]
+      );
+    }
+    assert.deepEqual(engine.generate(fixture.tokens, 3), fixture.generated);
+    comparedLogits += actual.length;
   }
-  assert.deepEqual(engine.generate(expected.tokens, 3), expected.generated);
-  assert.equal(engine.decode(engine.encode("RID-GPT / മലയാളം / 日本語")), "RID-GPT / മലയാളം / 日本語");
-  console.log("browser runtime parity passed for " + actual.length + " logits");
+
+  assert.equal(engine.decode(engine.encode("RID-GPT / മലയാളം / 日本語 / 😀")), "RID-GPT / മലയാളം / 日本語 / 😀");
+
+  const corrupted = Buffer.from(artifact);
+  corrupted[corrupted.length - 1] ^= 0x01;
+  await assert.rejects(
+    RIDGPTBrowserEngine.fromArrayBuffer(
+      corrupted.buffer.slice(corrupted.byteOffset, corrupted.byteOffset + corrupted.byteLength)
+    ),
+    /payload checksum mismatch/
+  );
+
+  const invalidHeader = Buffer.from(artifact);
+  invalidHeader.writeUInt32LE(0xffffffff, 8);
+  await assert.rejects(
+    RIDGPTBrowserEngine.fromArrayBuffer(
+      invalidHeader.buffer.slice(invalidHeader.byteOffset, invalidHeader.byteOffset + invalidHeader.byteLength)
+    ),
+    /header length is outside supported bounds/
+  );
+
+  assert.throws(() => engine.forward([]), /tokenIds must be a non-empty sequence/);
+  assert.throws(() => engine.forward([256]), /tokenIds must be a non-empty sequence/);
+  console.log("browser runtime parity passed for " + comparedLogits + " logits across " + expected.cases.length + " fixtures; corruption checks passed");
 }
 
 main().catch((error) => {

@@ -67,3 +67,11 @@ def test_chat_client_keeps_model_output_as_text():
     source = (WEB / "app.js").read_text(encoding="utf-8")
     assert 'bubble.textContent = data.answer' in source
     assert "innerHTML" not in source
+
+def test_connection_settings_are_keyboard_submittable():
+    source = (WEB / "index.html").read_text(encoding="utf-8")
+    script = (WEB / "app.js").read_text(encoding="utf-8")
+    assert '<form class="settings-panel hidden" id="settings-panel"' in source
+    assert 'id="save-api" type="submit"' in source
+    assert 'settings.addEventListener("submit"' in script
+    assert 'event.key === "Escape"' in script

@@ -1,16 +1,17 @@
-"""HTTP inference API for a locally hosted RID-GPT checkpoint.
+"""Authenticated HTTP inference API for a user's personal RID-GPT endpoint.
 
 Run with: uvicorn rid_gpt_api:app --host 0.0.0.0 --port 8000
-Set RID_GPT_CHECKPOINT to a trained checkpoint JSON file.
+Set RID_GPT_CHECKPOINT, RID_GPT_API_TOKEN, and an exact RID_GPT_ALLOWED_ORIGINS list.
 """
 from __future__ import annotations
 
+import hmac
 import os
 from threading import Lock
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -25,14 +26,14 @@ model = None
 load_error = None
 inference_lock = Lock()
 
-app = FastAPI(title="RID-GPT API", version="0.1.0")
-origins = [item.strip() for item in os.environ.get("RID_GPT_ALLOWED_ORIGINS", "*").split(",") if item.strip()]
+app = FastAPI(title="RID-GPT Personal API", version="0.2.0")
+origins = [item.strip() for item in os.environ.get("RID_GPT_ALLOWED_ORIGINS", "").split(",") if item.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins or ["*"],
+    allow_origins=origins,
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "Authorization"],
 )
 
 
@@ -45,6 +46,23 @@ class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=MAX_MESSAGE_CHARS)
     history: list[Turn] = Field(default_factory=list, max_length=MAX_HISTORY_TURNS * 2)
     max_new_tokens: int = Field(default=120, ge=1, le=256)
+
+
+def require_personal_endpoint_auth(authorization: str | None) -> None:
+    """Require the per-endpoint bearer secret; a URL is never an identity."""
+    expected = os.environ.get("RID_GPT_API_TOKEN", "")
+    if not expected:
+        raise HTTPException(
+            status_code=503,
+            detail="Personal endpoint authentication is not configured.",
+        )
+    scheme, separator, supplied = (authorization or "").partition(" ")
+    if not separator or scheme.lower() != "bearer" or not hmac.compare_digest(supplied, expected):
+        raise HTTPException(
+            status_code=401,
+            detail="A valid personal endpoint bearer token is required.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
 
 @app.on_event("startup")
@@ -61,12 +79,17 @@ def load_model() -> None:
 
 
 @app.get("/health")
-def health():
+def health(authorization: str | None = Header(default=None)):
+    require_personal_endpoint_auth(authorization)
     return {"status": "ok", "model_loaded": model is not None}
 
 
 @app.post("/api/chat")
-def chat(request: ChatRequest):
+def chat(
+    request: ChatRequest,
+    authorization: str | None = Header(default=None),
+):
+    require_personal_endpoint_auth(authorization)
     if model is None:
         raise HTTPException(status_code=503, detail="RID-GPT model is not loaded on the API server.")
     history = request.history[-MAX_HISTORY_TURNS * 2:]

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 
 
 from .generation import generate
@@ -44,16 +45,26 @@ class RIDChatbot:
         model: GPTLanguageModel | None = None,
         max_results: int = 5,
         max_new_tokens: int = 160,
+        temperature: float = 0.8,
+        top_k: int = 40,
     ) -> None:
         if type(max_results) is not int or not 1 <= max_results <= 5:
             raise ValueError("max_results must be an integer from 1 to 5")
         if type(max_new_tokens) is not int or max_new_tokens <= 0:
             raise ValueError("max_new_tokens must be a positive integer")
+        if type(temperature) not in (int, float) or not math.isfinite(temperature) or temperature < 0:
+            raise ValueError("temperature must be a finite non-negative number")
+        if type(top_k) is not int or not 1 <= top_k <= 256:
+            raise ValueError("top_k must be an integer from 1 to 256")
+        if model is not None and top_k > model.config.vocab_size:
+            raise ValueError("top_k cannot exceed the model vocabulary size")
         if model is not None and not isinstance(model, GPTLanguageModel):
             raise TypeError("model must be a GPTLanguageModel or None")
         self.model = model
         self.max_results = max_results
         self.max_new_tokens = max_new_tokens
+        self.temperature = float(temperature)
+        self.top_k = top_k
         self.provider = provider
         self.tokenizer = ByteTokenizer()
         self.history: list[tuple[str, str]] = []
@@ -107,7 +118,11 @@ class RIDChatbot:
 
         prompt = self._build_prompt(question, sources, self.history[-6:])
         prompt_ids = self.tokenizer.encode(prompt)[-self.model.config.context_length:]
-        generated = generate(self.model, prompt_ids, self.max_new_tokens)
+        generated = generate(
+            self.model, prompt_ids, self.max_new_tokens,
+            temperature=self.temperature, top_k=self.top_k,
+            seed=17 + len(self.history),
+        )
         answer = self.tokenizer.decode(generated[len(prompt_ids):]).strip()
         if not answer:
             answer = "The RID-GPT model did not generate a response for the retrieved context."

@@ -35,7 +35,7 @@ jobs:
         run: python -m pip install -e ".[dev]"
 
       - name: Download and normalize Project Gutenberg eBook 11
-                run: |
+        run: |
           mkdir -p data
           curl --fail --location --silent --show-error \
             https://www.gutenberg.org/cache/epub/11/pg11.txt --output data/alice-gutenberg-source.txt
@@ -54,11 +54,9 @@ jobs:
           PY
 
       - name: Run tests
-        working-directory: source
         run: python -m pytest
 
       - name: Train the baseline model
-        working-directory: source
         run: |
           rid-gpt-train --text data/alice.txt --checkpoint artifacts/alice-baseline.json \
             --experiment-name alice-byte-baseline --steps 60 --batch-size 1 \
@@ -67,7 +65,6 @@ jobs:
             --evaluation-batches 8 --seed 17
 
       - name: Evaluate fixed prompts
-        working-directory: source
         run: |
           rid-gpt-evaluate --checkpoint artifacts/alice-baseline.json \
             --prompts experiments/prompts.json \
@@ -78,9 +75,9 @@ jobs:
         with:
           name: rid-gpt-alice-baseline-${{ github.sha }}
           path: |
-            source/data/alice.txt
-            source/artifacts/alice-baseline.json
-            source/artifacts/alice-baseline.json.training.json
-            source/artifacts/alice-generated-samples.json
+            data/alice.txt
+            artifacts/alice-baseline.json
+            artifacts/alice-baseline.json.training.json
+            artifacts/alice-generated-samples.json
           if-no-files-found: error
           retention-days: 30

@@ -59,6 +59,10 @@
         throw new Error("This projection exceeds the WebGPU device's buffer allocation limits.");
       }
 
+      const workgroups = Math.ceil(count / 64);
+      if (workgroups > limits.maxComputeWorkgroupsPerDimension) {
+        throw new Error("This projection exceeds the WebGPU dispatch limit.");
+      }
       const key = sequence + ":" + inFeatures + ":" + outFeatures;
       let pipeline = this.pipelines.get(key);
       if (!pipeline) {
@@ -123,7 +127,7 @@
         const pass = encoder.beginComputePass();
         pass.setPipeline(pipeline);
         pass.setBindGroup(0, bindGroup);
-        pass.dispatchWorkgroups(Math.ceil(count / 64));
+        pass.dispatchWorkgroups(workgroups);
         pass.end();
         encoder.copyBufferToBuffer(yBuffer, 0, readBuffer, 0, outputBytes);
         this.device.queue.submit([encoder.finish()]);

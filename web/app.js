@@ -19,6 +19,7 @@
   let apiBase = readStoredEndpoint();
   let history = [];
   let requestInFlight = false;
+  let chatController = null;
   let healthController = null;
   let settingsOpener = null;
 
@@ -144,6 +145,13 @@
   }
 
   function resetConversation() {
+    if (chatController) {
+      const activeController = chatController;
+      chatController = null;
+      activeController.abort();
+    }
+    requestInFlight = false;
+    send.disabled = false;
     history = [];
     messages.replaceChildren();
     messages.classList.add("hidden");
@@ -171,6 +179,7 @@
     const pending = addMessage("assistant", "Generating a response…", "pending");
 
     const controller = new AbortController();
+    chatController = controller;
     const timeout = setTimeout(() => controller.abort(), 90000);
     try {
       const response = await fetch(apiBase + "/api/chat", {
@@ -202,9 +211,12 @@
       pending.querySelector(".bubble").textContent = "RID-GPT could not respond: " + detail;
     } finally {
       clearTimeout(timeout);
-      requestInFlight = false;
-      send.disabled = false;
-      input.focus();
+      if (chatController === controller) {
+        chatController = null;
+        requestInFlight = false;
+        send.disabled = false;
+        input.focus();
+      }
     }
   }
 
@@ -219,6 +231,7 @@
     if (event.key === "Escape" && !settings.classList.contains("hidden")) closeSettings();
   });
   $("new-chat").addEventListener("click", resetConversation);
+  $("mobile-new-chat").addEventListener("click", resetConversation);
 
   document.querySelectorAll("[data-prompt]").forEach((button) => {
     button.addEventListener("click", () => {

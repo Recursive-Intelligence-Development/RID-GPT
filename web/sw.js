@@ -2,6 +2,7 @@
 
 const CACHE = "rid-gpt-shell-v1";
 const ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./runtime.js", "./webgpu.js"];
+const ASSET_URLS = new Set(ASSETS.map((asset) => new URL(asset, self.location.href).href));
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting()));
@@ -18,7 +19,7 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const request = event.request;
-  if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
+  if (request.method !== "GET" || !ASSET_URLS.has(request.url)) return;
   event.respondWith(
     caches.match(request).then((cached) => cached || fetch(request).then((response) => {
       if (response.ok) {

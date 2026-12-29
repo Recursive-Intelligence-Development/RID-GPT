@@ -15,7 +15,7 @@ This is a compact trainable baseline, not a pretrained general-purpose assistant
 
 ## Web-backed chatbot
 
-RID-GPT uses RIDPy's function-tool execution API to call a web-search provider and return source snippets and URLs. The search adapter currently uses Tavily:
+RID-GPT uses its bounded Tavily adapter to call a web-search provider and return source snippets and URLs. The search adapter currently uses Tavily:
 
 ```bash
 export TAVILY_API_KEY="your-tavily-api-key"
@@ -69,9 +69,9 @@ GitHub Actions downloads Project Gutenberg eBook 11 (*Alice's Adventures in Wond
 
 ## Framework boundary
 
-RID-GPT consumes RIDPy as its model-development and tool-execution framework. The generic tool registry belongs in the official RID repository; the Tavily integration, chat orchestration, tokenizer, model, training, evaluation, and interface belong here. **Never put RID-GPT implementation files into the official RID repository.**
+RID-GPT uses RIDPy for tensor, neural-network, and autodiff primitives. The Tavily integration, chat orchestration, tokenizer, model, training, evaluation, and interface belong here. **Never put RID-GPT implementation files into the official RID repository.**
 
-Until RIDPy 3.1.0 is published, CI installs the exact merged RIDPy framework source archive to verify integration.
+CI installs the published RIDPy package from PyPI and verifies the tensor, neural-network, and autodiff APIs used by RID-GPT.
 
 ## Install
 

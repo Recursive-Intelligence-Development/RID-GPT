@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from rid_v3.autograd import no_grad
+from rid_v3.optim import Adam
 
 from rid_gpt.browser_export import export_checkpoint
 from rid_gpt.checkpoint import save_checkpoint
@@ -30,14 +31,19 @@ def test_browser_export_is_deterministic_and_matches_python_reference(tmp_path):
         seed=23,
     ))
     model.eval()
-    checkpoint = tmp_path / "model.json"
+    checkpoint = tmp_path / "model-v1.json"
+    checkpoint_v2 = tmp_path / "model-v2.json"
     artifact = tmp_path / "model.ridgpt"
+    artifact_v2 = tmp_path / "model-v2.ridgpt"
     repeated_artifact = tmp_path / "model-repeat.ridgpt"
     expected_path = tmp_path / "expected.json"
     save_checkpoint(model, checkpoint)
+    save_checkpoint(model, checkpoint_v2, optimizer=Adam(model.parameters()))
 
     result = export_checkpoint(checkpoint, artifact)
+    export_checkpoint(checkpoint_v2, artifact_v2)
     repeated_result = export_checkpoint(checkpoint, repeated_artifact)
+    assert artifact.read_bytes() == artifact_v2.read_bytes()
     assert result["tensor_count"] == len(model.parameters())
     assert result["bytes"] == artifact.stat().st_size
     assert artifact.read_bytes() == repeated_artifact.read_bytes()

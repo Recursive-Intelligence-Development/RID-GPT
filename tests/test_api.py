@@ -17,17 +17,21 @@ def tiny_checkpoint(path):
     save_checkpoint(model, path)
 
 
-def test_health_reports_loaded_model_and_chat_generates(tmp_path, monkeypatch):
+def test_health_and_chat_require_personal_endpoint_bearer_auth(tmp_path, monkeypatch):
     checkpoint = tmp_path / "model.json"
     tiny_checkpoint(checkpoint)
     monkeypatch.setattr(rid_gpt_api, "CHECKPOINT", checkpoint)
+    monkeypatch.setenv("RID_GPT_API_TOKEN", "test-personal-secret")
 
     with TestClient(rid_gpt_api.app) as client:
-        health = client.get("/health")
+        assert client.get("/health").status_code == 401
+        assert client.post("/api/chat", json={"message": "Hello"}).status_code == 401
+        headers = {"Authorization": "Bearer test-personal-secret"}
+        health = client.get("/health", headers=headers)
         assert health.status_code == 200
         assert health.json() == {"status": "ok", "model_loaded": True}
 
-        response = client.post("/api/chat", json={
+        response = client.post("/api/chat", headers=headers, json={
             "message": "Hello",
             "history": [{"role": "user", "content": "Earlier question"}],
             "max_new_tokens": 3,
@@ -39,19 +43,30 @@ def test_health_reports_loaded_model_and_chat_generates(tmp_path, monkeypatch):
         assert isinstance(payload["answer"], str)
 
 
-def test_chat_returns_service_unavailable_without_checkpoint(tmp_path, monkeypatch):
-    monkeypatch.setattr(rid_gpt_api, "CHECKPOINT", tmp_path / "missing.json")
-
+def test_endpoint_fails_closed_when_authentication_is_not_configured(monkeypatch):
+    monkeypatch.delenv("RID_GPT_API_TOKEN", raising=False)
     with TestClient(rid_gpt_api.app) as client:
-        assert client.get("/health").json()["model_loaded"] is False
-        response = client.post("/api/chat", json={"message": "Hello"})
+        response = client.get("/health", headers={"Authorization": "Bearer anything"})
         assert response.status_code == 503
 
 
-def test_chat_rejects_invalid_generation_limits():
+def test_chat_returns_service_unavailable_without_checkpoint(tmp_path, monkeypatch):
+    monkeypatch.setattr(rid_gpt_api, "CHECKPOINT", tmp_path / "missing.json")
+    monkeypatch.setenv("RID_GPT_API_TOKEN", "test-personal-secret")
+
     with TestClient(rid_gpt_api.app) as client:
-        response = client.post("/api/chat", json={
-            "message": "Hello",
-            "max_new_tokens": 10000,
-        })
+        headers = {"Authorization": "Bearer test-personal-secret"}
+        assert client.get("/health", headers=headers).json()["model_loaded"] is False
+        response = client.post("/api/chat", headers=headers, json={"message": "Hello"})
+        assert response.status_code == 503
+
+
+def test_chat_rejects_invalid_generation_limits(monkeypatch):
+    monkeypatch.setenv("RID_GPT_API_TOKEN", "test-personal-secret")
+    with TestClient(rid_gpt_api.app) as client:
+        response = client.post(
+            "/api/chat",
+            headers={"Authorization": "Bearer test-personal-secret"},
+            json={"message": "Hello", "max_new_tokens": 10000},
+        )
         assert response.status_code == 422

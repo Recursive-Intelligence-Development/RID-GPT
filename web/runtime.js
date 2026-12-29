@@ -83,6 +83,10 @@
     if (payload.byteLength !== header.payload_nbytes) fail("weight payload length mismatch");
     if (await sha256(payload) !== header.payload_sha256) fail("weight payload checksum mismatch");
 
+    const expectedTensorCount = 3 + 16 * config.layers;
+    if (!Number.isSafeInteger(header.tensor_count) || header.tensor_count !== expectedTensorCount) {
+      fail("tensor count does not match the declared Transformer architecture");
+    }
     const tensors = new Map();
     let expectedOffset = 0;
     for (const item of header.tensors) {
@@ -90,9 +94,9 @@
         || item.dtype !== "float64" || !Array.isArray(item.shape)
         || item.shape.length < 1 || item.shape.length > 4
         || item.shape.some((n) => !Number.isInteger(n) || n < 1)
-        || !Number.isInteger(item.length) || item.length !== product(item.shape)
-        || !Number.isInteger(item.offset) || item.offset !== expectedOffset
-        || !Number.isInteger(item.nbytes) || item.nbytes !== item.length * 8
+        || !Number.isSafeInteger(item.length) || item.length !== product(item.shape)
+        || !Number.isSafeInteger(item.offset) || item.offset !== expectedOffset
+        || !Number.isSafeInteger(item.nbytes) || item.nbytes !== item.length * 8
         || typeof item.sha256 !== "string") {
         fail("invalid tensor descriptor");
       }

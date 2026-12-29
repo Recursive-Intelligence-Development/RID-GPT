@@ -369,7 +369,11 @@
     let localPromptTokens = null;
     try {
       if (mode === "local") {
-        localPromptTokens = engine.encode(message).slice(-engine.config.context_length);
+        const priorTurns = history.slice(-MAX_HISTORY_MESSAGES).map((turn) =>
+          (turn.role === "user" ? "User: " : "RID-GPT: ") + turn.content
+        );
+        const localPrompt = priorTurns.concat(["User: " + message, "RID-GPT:"]).join("\\n");
+        localPromptTokens = engine.encode(localPrompt).slice(-engine.config.context_length);
         const generated = await engine.generate(localPromptTokens, 64);
         answer = engine.decode(generated.slice(localPromptTokens.length)).trim();
         if (!answer) answer = "The model produced no continuation. Try a different prompt.";

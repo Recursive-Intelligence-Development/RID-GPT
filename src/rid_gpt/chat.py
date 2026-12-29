@@ -82,12 +82,12 @@ class RIDChatbot:
         )
         if self.model is None:
             answer = self._retrieval_answer(sources)
-            self.history.append((question, answer))
+            self._remember(question, answer)
             return ChatResponse(question, answer, sources, False)
 
         if not sources:
             answer = "I could not find supporting web evidence for that question."
-            self.history.append((question, answer))
+            self._remember(question, answer)
             return ChatResponse(question, answer, sources, False)
 
         prompt = self._build_prompt(question, sources, self.history[-6:])
@@ -96,8 +96,12 @@ class RIDChatbot:
         answer = self.tokenizer.decode(generated[len(prompt_ids):]).strip()
         if not answer:
             answer = "The RID-GPT model did not generate a response for the retrieved context."
-        self.history.append((question, answer))
+        self._remember(question, answer)
         return ChatResponse(question, answer, sources, True)
+
+    def _remember(self, question: str, answer: str) -> None:
+        self.history.append((question, answer))
+        del self.history[:-12]
 
     @staticmethod
     def _retrieval_answer(sources: tuple[ChatSource, ...]) -> str:

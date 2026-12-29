@@ -1,4 +1,4 @@
-"""Deterministic generated-text metrics and human review prompts."""
+"""Deterministic generated-text metrics and review prompts."""
 
 from collections import Counter
 import math
@@ -30,22 +30,30 @@ def text_metrics(text):
     }
 
 
-def evaluate_prompts(model, prompts, *, max_new_tokens=160):
+def evaluate_prompts(
+    model, prompts, *, max_new_tokens=160, temperature=0.8, top_k=40, seed=17,
+):
     if not isinstance(prompts, list) or not prompts or any(not isinstance(p, str) or not p.strip() for p in prompts):
         raise ValueError("prompts must be a non-empty list of non-empty strings")
     tokenizer = ByteTokenizer()
     results = []
-    for prompt in prompts:
-        output = generate(model, tokenizer.encode(prompt), max_new_tokens=max_new_tokens)
-        generated = tokenizer.decode(output[len(tokenizer.encode(prompt)):])
+    for index, prompt in enumerate(prompts):
+        prompt_ids = tokenizer.encode(prompt)
+        output = generate(
+            model, prompt_ids, max_new_tokens=max_new_tokens,
+            temperature=temperature, top_k=top_k, seed=seed + index,
+        )
+        generated = tokenizer.decode(output[len(prompt_ids):])
         results.append({
             "prompt": prompt,
             "generated_text": generated,
             "metrics": text_metrics(generated),
         })
     return {
-        "format": "rid-gpt-generation-evaluation-v1",
+        "format": "rid-gpt-generation-evaluation-v2",
         "max_new_tokens": max_new_tokens,
+        "decoding": {"strategy": "greedy" if temperature == 0 else "top-k",
+                     "temperature": temperature, "top_k": top_k, "seed": seed},
         "samples": results,
         "human_review_checklist": [
             "Does the continuation remain relevant to the prompt?",
@@ -54,5 +62,5 @@ def evaluate_prompts(model, prompts, *, max_new_tokens=160):
             "Are statements coherent and internally consistent?",
             "Are factual claims supportable by the supplied context?",
         ],
-        "interpretation": "Automated diversity/repetition metrics are diagnostic only; they do not score meaning, factuality, or overall quality.",
+        "interpretation": "Automated diversity/repetition metrics are diagnostics only; they do not score meaning, factuality, or overall quality.",
     }

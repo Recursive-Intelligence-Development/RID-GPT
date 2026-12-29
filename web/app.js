@@ -85,36 +85,45 @@
       return;
     }
     if (healthController) healthController.abort();
-    healthController = new AbortController();
-    const timeout = setTimeout(() => healthController.abort(), 7000);
+    const controller = new AbortController();
+    healthController = controller;
+    let timedOut = false;
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 7000);
     setStatus("", "Checking connection", apiBase);
 
     try {
       const response = await fetch(apiBase + "/health", {
         method: "GET",
         headers: { Accept: "application/json" },
-        signal: healthController.signal
+        signal: controller.signal
       });
       if (!response.ok) throw new Error("Health check returned HTTP " + response.status);
       const data = await response.json();
+      if (healthController !== controller) return;
       if (data.model_loaded === true) {
         setStatus("online", "Model online", "RID-GPT is ready");
       } else {
         setStatus("offline", "Model not loaded", "API reachable · checkpoint unavailable");
       }
     } catch (error) {
-      if (error.name !== "AbortError" || !healthController.signal.aborted) {
-        setStatus("offline", "API unreachable", "Check the endpoint and server");
-      } else {
+      // An older, superseded health check must never overwrite a newer result.
+      if (healthController !== controller) return;
+      if (timedOut) {
         setStatus("offline", "Connection timed out", "Check the API server");
+      } else {
+        setStatus("offline", "API unreachable", "Check the endpoint and server");
       }
     } finally {
       clearTimeout(timeout);
+      if (healthController === controller) healthController = null;
     }
   }
 
   function saveEndpoint() {
-    const value = apiInput.value.trim().replace(/\/$/, "");
+    const value = apiInput.value.trim().replace(/\/+$/, "");
     if (!value || !endpointIsAllowed(value)) {
       settingsError.textContent = "Enter a valid HTTPS API URL (HTTP is allowed for localhost only).";
       return;

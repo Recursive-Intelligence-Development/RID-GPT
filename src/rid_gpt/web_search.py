@@ -11,7 +11,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
-from rid_v3.tools import ToolRegistry, ToolSpec
+from rid.tools import ToolRegistry, ToolSpec
 
 
 class WebSearchError(RuntimeError):

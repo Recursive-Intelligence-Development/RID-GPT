@@ -21,6 +21,8 @@ class GPTConfig:
             value = getattr(self, name)
             if type(value) is not int or value <= 0:
                 raise ValueError(f"{name} must be a positive integer")
+        if self.vocab_size != 256:
+            raise ValueError("vocab_size must be 256 for the fixed UTF-8 byte tokenizer")
         if self.model_dim % self.heads:
             raise ValueError("heads must divide model_dim")
         if self.feedforward_dim < self.model_dim:

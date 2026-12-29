@@ -107,6 +107,8 @@
   function setMode(nextMode) {
     mode = nextMode;
     if (mode === "local") {
+      apiToken = "";
+      apiTokenInput.value = "";
       setStatus(engine ? "online" : "", engine ? "Local model ready" : "Local model not loaded",
         engine ? engine.runtime : "Choose a trusted .ridgpt artifact");
     } else {

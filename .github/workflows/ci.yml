@@ -57,7 +57,7 @@ jobs:
 
       - name: Check website JavaScript syntax
         working-directory: source
-        run: node --check web/app.js
+        run: node --check web/app.js && node --check web/sw.js
 
       - name: Check browser runtime JavaScript syntax
         working-directory: source

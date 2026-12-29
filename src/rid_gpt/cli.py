@@ -48,3 +48,56 @@ def generate_main():
     prompt_ids = tokenizer.encode(args.prompt)
     output = generate(model, prompt_ids, args.tokens)
     print(tokenizer.decode(output))
+
+
+def chat_main():
+    """Run an interactive internet-backed RID-GPT chat session."""
+    from .chat import RIDChatbot
+    from .web_search import TavilySearchProvider, WebSearchError
+
+    parser = argparse.ArgumentParser(
+        description="Chat with RID-GPT using current web search results"
+    )
+    parser.add_argument(
+        "--checkpoint",
+        help="Optional trained RID-GPT checkpoint for model-generated answers",
+    )
+    parser.add_argument("--max-results", type=int, default=5)
+    parser.add_argument("--max-new-tokens", type=int, default=160)
+    args = parser.parse_args()
+
+    if args.checkpoint:
+        model = load_checkpoint(args.checkpoint)
+    else:
+        model = None
+
+    chatbot = RIDChatbot(
+        TavilySearchProvider(),
+        model=model,
+        max_results=args.max_results,
+        max_new_tokens=args.max_new_tokens,
+    )
+    mode = "trained RID-GPT model + web evidence" if model else "web retrieval bootstrap"
+    print(f"RID-GPT ({mode}). Ask a question; enter /exit to quit.")
+
+    while True:
+        try:
+            question = input("\nYou> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print("\nGoodbye.")
+            return
+        if question.lower() in {"/exit", "/quit", "exit", "quit"}:
+            print("Goodbye.")
+            return
+        if not question:
+            continue
+        try:
+            response = chatbot.ask(question)
+        except WebSearchError as exc:
+            print(f"RID-GPT search error: {exc}")
+            continue
+        print(f"\nRID-GPT> {response.answer}")
+        if response.sources:
+            print("\nSources:")
+            for index, source in enumerate(response.sources, 1):
+                print(f"[{index}] {source.title} — {source.url}")

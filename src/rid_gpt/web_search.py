@@ -11,8 +11,6 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
-from rid.tools import ToolRegistry, ToolSpec
-
 
 class WebSearchError(RuntimeError):
     """Raised when the configured web-search provider cannot return results."""
@@ -150,35 +148,3 @@ class TavilySearchProvider:
             answer = answer.strip()[:6000]
         return answer, self._parse_results(payload, max_results)
 
-def register_web_search_tool(
-    registry: ToolRegistry,
-    provider: TavilySearchProvider,
-) -> None:
-    """Register a bounded web-search function in a RIDPy ToolRegistry."""
-
-    if not isinstance(registry, ToolRegistry):
-        raise TypeError("registry must be a RIDPy ToolRegistry")
-    if not isinstance(provider, TavilySearchProvider):
-        raise TypeError("provider must be a TavilySearchProvider")
-
-    def web_search(query: str, max_results: int = 5) -> dict[str, Any]:
-        answer, results = provider.search_with_answer(query, max_results=max_results)
-        return {
-            "answer": answer,
-            "results": [result.to_dict() for result in results],
-        }
-
-    registry.register(ToolSpec(
-        name="web_search",
-        description="Search the public web for current information and return source snippets and URLs.",
-        function=web_search,
-        parameters={
-            "type": "object",
-            "properties": {
-                "query": {"type": "string", "minLength": 1, "maxLength": 400},
-                "max_results": {"type": "integer", "minimum": 1, "maximum": 5},
-            },
-            "required": ["query"],
-            "additionalProperties": False,
-        },
-    ))

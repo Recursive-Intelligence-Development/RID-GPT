@@ -129,3 +129,37 @@ def test_model_backed_chat_uses_history_aware_generation(monkeypatch):
     assert response.model_generated is True
     assert "Answer grounded in [1]." in response.answer
     assert len(chatbot.history) == 1
+
+
+def test_chat_cli_runs_interactive_web_chat(monkeypatch, capsys):
+    from rid_gpt import cli
+    from rid_gpt.chat import ChatResponse
+
+    class FakeChatbot:
+        def __init__(self, provider, **kwargs):
+            self.provider = provider
+
+        def ask(self, question):
+            assert question == "What is RID?"
+            return ChatResponse(
+                question=question,
+                answer="RID is an AI development framework. [1]",
+                sources=(ChatSource(
+                    title="RID project",
+                    url="https://example.org/rid",
+                    snippet="RID is an AI development framework.",
+                ),),
+                model_generated=False,
+            )
+
+    inputs = iter(["What is RID?", "/exit"])
+    monkeypatch.setattr("rid_gpt.chat.RIDChatbot", FakeChatbot)
+    monkeypatch.setattr("rid_gpt.web_search.TavilySearchProvider", lambda: object())
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(inputs))
+    monkeypatch.setattr("sys.argv", ["rid-gpt-chat"])
+
+    cli.chat_main()
+    output = capsys.readouterr().out
+    assert "RID is an AI development framework. [1]" in output
+    assert "https://example.org/rid" in output
+    assert "Goodbye." in output

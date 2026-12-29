@@ -40,6 +40,15 @@ jobs:
       - name: Install RIDPy from PyPI
         run: python -m pip install ridpy
 
+      - name: Verify published RIDPy runtime API
+        run: |
+          python - <<'PY'
+          from importlib.metadata import version
+          from rid_v3.tools import ToolCall, ToolRegistry
+          print(f"RIDPy {version('ridpy')}: rid_v3.tools import passed")
+          assert ToolCall and ToolRegistry
+          PY
+
       - name: Install RID-GPT and test dependencies
         working-directory: source
         run: python -m pip install --upgrade pip && python -m pip install -e ".[dev]"

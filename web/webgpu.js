@@ -47,75 +47,78 @@
     }
 
     async linear(input, sequence, inFeatures, outFeatures, prefix) {
-      if (this.lost) throw new Error("The WebGPU device was lost. Reload the model to use the CPU runtime.");
-      const count = sequence * outFeatures;
-      const input32 = Float32Array.from(input);
-      const weight32 = Float32Array.from(this.tensor(prefix + ".weight"));
-      const bias32 = Float32Array.from(this.tensor(prefix + ".bias"));
-      const outputBytes = count * Float32Array.BYTES_PER_ELEMENT;
-      const limits = this.device.limits;
-      const largest = Math.max(
-        input32.byteLength, weight32.byteLength, bias32.byteLength, outputBytes
-      );
-      if (largest > limits.maxStorageBufferBindingSize || largest > limits.maxBufferSize) {
-        throw new Error("This projection exceeds the WebGPU device's buffer allocation limits.");
-      }
-
-      const workgroups = Math.ceil(count / 64);
-      if (workgroups > limits.maxComputeWorkgroupsPerDimension) {
-        throw new Error("This projection exceeds the WebGPU dispatch limit.");
-      }
-      const key = sequence + ":" + inFeatures + ":" + outFeatures;
-      let pipeline = this.pipelines.get(key);
-      if (!pipeline) {
-        const source = `
-          @group(0) @binding(0) var<storage, read> x: array<f32>;
-          @group(0) @binding(1) var<storage, read> w: array<f32>;
-          @group(0) @binding(2) var<storage, read> b: array<f32>;
-          @group(0) @binding(3) var<storage, read_write> y: array<f32>;
-          @compute @workgroup_size(64)
-          fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
-            let index = gid.x;
-            if (index >= ${count}u) { return; }
-            let position = index / ${outFeatures}u;
-            let output_feature = index % ${outFeatures}u;
-            var sum = b[output_feature];
-            for (var feature = 0u; feature < ${inFeatures}u; feature = feature + 1u) {
-              sum = sum + x[position * ${inFeatures}u + feature]
-                * w[output_feature * ${inFeatures}u + feature];
-            }
-            y[index] = sum;
-          }`;
-        const module = this.device.createShaderModule({ code: source });
-        pipeline = await this.device.createComputePipelineAsync({
-          layout: "auto",
-          compute: { module, entryPoint: "main" }
-        });
-        this.pipelines.set(key, pipeline);
-      }
-
-      const makeInput = (array) => {
-        const buffer = this.device.createBuffer({
-          size: Math.max(4, array.byteLength),
-          usage: STORAGE,
-          mappedAtCreation: true
-        });
-        new Float32Array(buffer.getMappedRange()).set(array);
-        buffer.unmap();
-        return buffer;
-      };
-      const xBuffer = makeInput(input32);
-      const wBuffer = makeInput(weight32);
-      const bBuffer = makeInput(bias32);
-      const yBuffer = this.device.createBuffer({
-        size: Math.max(4, outputBytes),
-        usage: OUTPUT
-      });
-      const readBuffer = this.device.createBuffer({
-        size: Math.max(4, outputBytes),
-        usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST
-      });
+      const buffers = [];
       try {
+        if (this.lost) throw new Error("The WebGPU device was lost.");
+        const count = sequence * outFeatures;
+        const input32 = Float32Array.from(input);
+        const weight32 = Float32Array.from(this.tensor(prefix + ".weight"));
+        const bias32 = Float32Array.from(this.tensor(prefix + ".bias"));
+        const outputBytes = count * Float32Array.BYTES_PER_ELEMENT;
+        const limits = this.device.limits;
+        const largest = Math.max(input32.byteLength, weight32.byteLength, bias32.byteLength, outputBytes);
+        if (largest > limits.maxStorageBufferBindingSize || largest > limits.maxBufferSize) {
+          throw new Error("This projection exceeds the WebGPU device's buffer allocation limits.");
+        }
+        const workgroups = Math.ceil(count / 64);
+        if (workgroups > limits.maxComputeWorkgroupsPerDimension) {
+          throw new Error("This projection exceeds the WebGPU dispatch limit.");
+        }
+
+        const key = sequence + ":" + inFeatures + ":" + outFeatures;
+        let pipeline = this.pipelines.get(key);
+        if (!pipeline) {
+          const source = `
+            @group(0) @binding(0) var<storage, read> x: array<f32>;
+            @group(0) @binding(1) var<storage, read> w: array<f32>;
+            @group(0) @binding(2) var<storage, read> b: array<f32>;
+            @group(0) @binding(3) var<storage, read_write> y: array<f32>;
+            @compute @workgroup_size(64)
+            fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
+              let index = gid.x;
+              if (index >= ${count}u) { return; }
+              let position = index / ${outFeatures}u;
+              let output_feature = index % ${outFeatures}u;
+              var sum = b[output_feature];
+              for (var feature = 0u; feature < ${inFeatures}u; feature = feature + 1u) {
+                sum = sum + x[position * ${inFeatures}u + feature]
+                  * w[output_feature * ${inFeatures}u + feature];
+              }
+              y[index] = sum;
+            }`;
+          const module = this.device.createShaderModule({ code: source });
+          pipeline = await this.device.createComputePipelineAsync({
+            layout: "auto",
+            compute: { module, entryPoint: "main" }
+          });
+          this.pipelines.set(key, pipeline);
+        }
+
+        const makeInput = (array) => {
+          const buffer = this.device.createBuffer({
+            size: Math.max(4, array.byteLength),
+            usage: STORAGE,
+            mappedAtCreation: true
+          });
+          buffers.push(buffer);
+          new Float32Array(buffer.getMappedRange()).set(array);
+          buffer.unmap();
+          return buffer;
+        };
+        const xBuffer = makeInput(input32);
+        const wBuffer = makeInput(weight32);
+        const bBuffer = makeInput(bias32);
+        const yBuffer = this.device.createBuffer({
+          size: Math.max(4, outputBytes),
+          usage: OUTPUT
+        });
+        buffers.push(yBuffer);
+        const readBuffer = this.device.createBuffer({
+          size: Math.max(4, outputBytes),
+          usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST
+        });
+        buffers.push(readBuffer);
+
         const bindGroup = this.device.createBindGroup({
           layout: pipeline.getBindGroupLayout(0),
           entries: [
@@ -141,11 +144,7 @@
         this.failed = true;
         throw error;
       } finally {
-        xBuffer.destroy();
-        wBuffer.destroy();
-        bBuffer.destroy();
-        yBuffer.destroy();
-        readBuffer.destroy();
+        for (const buffer of buffers) buffer.destroy();
       }
     }
 

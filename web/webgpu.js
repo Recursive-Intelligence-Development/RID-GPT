@@ -280,6 +280,12 @@
       }
       return new TextDecoder("utf-8", { fatal: false }).decode(new Uint8Array(tokenIds));
     }
+
+    dispose() {
+      this.pipelines.clear();
+      this.device.destroy();
+      this.lost = true;
+    }
   }
 
   globalThis.RIDGPTWebGPU = Object.freeze({ RIDGPTWebGPUEngine });

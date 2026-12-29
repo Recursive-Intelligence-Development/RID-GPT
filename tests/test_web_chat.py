@@ -31,7 +31,7 @@ def fake_opener(request, timeout):
     assert request.full_url == "https://api.tavily.com/search"
     assert timeout == 3.0
     payload = json.loads(request.data.decode("utf-8"))
-    assert payload["query"] == "RIDPy tool calling"
+    assert "RIDPy tool calling" in payload["query"]
     assert payload["max_results"] == 2
     assert payload["include_answer"] in (False, "basic")
     return FakeResponse({
@@ -174,3 +174,29 @@ def test_provider_returns_basic_web_answer_with_sources():
     answer, results = provider.search_with_answer("RIDPy tool calling", max_results=2)
     assert answer.startswith("RID is an AI development framework")
     assert len(results) == 2
+
+
+
+def test_chatbot_carries_context_into_follow_up_web_search():
+    queries = []
+
+    def recording_opener(request, timeout):
+        payload = json.loads(request.data.decode("utf-8"))
+        queries.append(payload["query"])
+        return FakeResponse({
+            "answer": "RIDPy provides model development tools.",
+            "results": [{
+                "title": "RIDPy",
+                "url": "https://example.org/ridpy",
+                "content": "RIDPy provides model development tools.",
+            }],
+        })
+
+    chatbot = RIDChatbot(
+        TavilySearchProvider("test-key", opener=recording_opener),
+        max_results=1,
+    )
+    chatbot.ask("What is RIDPy?")
+    chatbot.ask("What about its training tools?")
+    assert "What is RIDPy?" in queries[1]
+    assert "What about its training tools?" in queries[1]

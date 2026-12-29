@@ -210,6 +210,7 @@
     modelProgress.value = 0;
     try {
       const cache = "caches" in globalThis ? await caches.open(MODEL_CACHE) : null;
+      let cacheNote = "";
       let buffer;
       const cached = cache ? await cache.match(url) : null;
       if (cached) {
@@ -268,11 +269,12 @@
               }
             }));
           } catch {
-            modelStatus.textContent = "Download complete; browser storage could not cache this model. ";
+            cacheNote = " The download succeeded, but browser storage could not cache this model.";
           }
         }
       }
       await initializeModel(buffer, new URL(url).pathname.split("/").pop() || "Downloaded model");
+      if (cacheNote) modelStatus.textContent += cacheNote;
     } catch (error) {
       if (error.name === "AbortError") {
         modelStatus.textContent = "Model download cancelled.";

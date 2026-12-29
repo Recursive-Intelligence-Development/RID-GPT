@@ -2,7 +2,7 @@
 
 from rid_v3.dtype import DType
 from rid_v3.nn import Linear, Module
-from rid_v3.tensor import TensorEngine
+from rid_v3.tensor import Tensor, TensorEngine
 from rid_v3.transformer import Embedding, PositionalEncoding, TransformerEncoder
 
 from .config import GPTConfig
@@ -34,7 +34,7 @@ class GPTLanguageModel(Module):
         )
 
     def forward(self, token_ids):
-        if not isinstance(token_ids, type(self.engine.tensor([], (0,), dtype=DType.INT64))):
+        if not isinstance(token_ids, Tensor):
             raise TypeError("token_ids must be a RID Tensor")
         if token_ids.engine is not self.engine or token_ids.dtype is not DType.INT64:
             raise ValueError("token_ids must be an INT64 Tensor on this model's engine")

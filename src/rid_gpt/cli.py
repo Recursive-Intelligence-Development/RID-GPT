@@ -96,7 +96,13 @@ def chat_main():
         except WebSearchError as exc:
             print(f"RID-GPT search error: {exc}")
             continue
-        print(f"\nRID-GPT> {response.answer}")
+        source_label = {
+            "rid-gpt": "RID-GPT model",
+            "tavily": "Tavily web answer",
+            "retrieval": "retrieved source excerpts",
+            "none": "no supporting evidence",
+        }.get(response.answer_source, response.answer_source)
+        print(f"\nRID-GPT ({source_label})> {response.answer}")
         if response.sources:
             print("\nSources:")
             for index, source in enumerate(response.sources, 1):

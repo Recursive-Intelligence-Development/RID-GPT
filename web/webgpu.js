@@ -59,7 +59,7 @@
         throw new Error("This projection exceeds the WebGPU device's buffer allocation limits.");
       }
 
-      const key = inFeatures + ":" + outFeatures;
+      const key = sequence + ":" + inFeatures + ":" + outFeatures;
       let pipeline = this.pipelines.get(key);
       if (!pipeline) {
         const source = `

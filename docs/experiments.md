@@ -15,7 +15,7 @@ When resuming, `--steps` means additional steps. Resume rejects a changed corpus
 
 `rid-gpt-evaluate --checkpoint checkpoints/run-a.json --prompts experiments/prompts.json --output evaluation/run-a-samples.json`
 
-The report includes distinct-1/distinct-2, repeated 4-gram fraction, and byte entropy. These are diagnostics for diversity and repetition, not semantic quality scores. Complete the human review checklist for relevance, readability, coherence, repetition, and factual support.
+The report records the decoding strategy, temperature, top-k value, seed, distinct-1/distinct-2, repeated 4-gram fraction, and byte entropy. These are diagnostics for diversity and repetition, not semantic quality scores. Complete the human review checklist for relevance, readability, coherence, repetition, and factual support.
 
 ## Comparing experiments
 

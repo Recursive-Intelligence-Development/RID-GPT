@@ -94,6 +94,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .sidebar { display: none; }
   .main-panel { min-height: 100svh; }
   .mobile-header { height: 62px; display: flex; align-items: center; justify-content: space-between; padding: 0 17px; border-bottom: 1px solid var(--line-soft); }
+  .mobile-actions { display: flex; align-items: center; gap: 8px; }
+  .mobile-new-chat { display: inline-flex; align-items: center; gap: 5px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: #111c2c; color: #a9caff; font-size: 17px; cursor: pointer; }
+  .mobile-new-chat span { color: #c9d8eb; font-size: 11px; font-weight: 600; }
+  .mobile-new-chat:hover { border-color: #49698e; background: #152136; }
   .conversation { padding: 0 20px; }
   .welcome { padding: 42px 0 25px; }
   .welcome h1 { letter-spacing: -2px; }

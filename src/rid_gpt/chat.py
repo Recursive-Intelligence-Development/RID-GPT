@@ -115,7 +115,11 @@ class RIDChatbot:
         return "\n".join(lines)
 
     @staticmethod
-    def _build_prompt(question: str, sources: tuple[ChatSource, ...]) -> str:
+    def _build_prompt(
+        question: str,
+        sources: tuple[ChatSource, ...],
+        history: list[tuple[str, str]] | None = None,
+    ) -> str:
         evidence = "\n".join(
             f"[{index}] {source.title}\n{source.snippet}\nURL: {source.url}"
             for index, source in enumerate(sources, 1)

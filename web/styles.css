@@ -188,3 +188,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .remote-controls .primary-button { min-height: 34px; }
 .settings-panel { max-height: calc(100vh - 46px); overflow-y: auto; }
 .disclaimer { line-height: 1.6; }
+
+.mode-label { color: #8da2bd; font: 8px var(--mono); letter-spacing: .55px; white-space: nowrap; }
+@media (max-width: 390px) {
+  .mode-label { font-size: 7px; letter-spacing: .2px; }
+}

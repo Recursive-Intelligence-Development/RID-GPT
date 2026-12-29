@@ -3,6 +3,7 @@
 import random
 
 from rid_v3.autograd import backward
+
 from rid_v3.dtype import DType
 from rid_v3.optim import Adam
 
@@ -26,17 +27,27 @@ def sample_batch(token_ids, batch_size, context_length, *, seed=0):
 
 
 def train(model: GPTLanguageModel, text: str, *, steps=100, batch_size=4,
-          learning_rate=0.001, seed=0, log_every=10):
+          learning_rate=0.001, seed=0, log_every=10, validation_text=None,
+          evaluation_batches=4):
     if not isinstance(model, GPTLanguageModel):
         raise TypeError("model must be a GPTLanguageModel")
     if type(steps) is not int or steps <= 0:
         raise ValueError("steps must be a positive integer")
     if type(log_every) is not int or log_every <= 0:
         raise ValueError("log_every must be a positive integer")
+    if validation_text is not None and not isinstance(validation_text, str):
+        raise TypeError("validation_text must be a string or None")
+    if type(evaluation_batches) is not int or evaluation_batches <= 0:
+        raise ValueError("evaluation_batches must be a positive integer")
     tokenizer = ByteTokenizer()
     model.train(True)
     corpus = tokenizer.encode(text)
     sample_batch(corpus, batch_size, model.config.context_length, seed=seed)
+    if validation_text is not None:
+        from .evaluation import evaluate
+        validation_ids = tokenizer.encode(validation_text)
+        if len(validation_ids) <= model.config.context_length:
+            raise ValueError("validation corpus must contain more tokens than context_length")
     optimizer = Adam(model.parameters(), learning_rate=learning_rate)
     history = []
     for step in range(steps):
@@ -57,5 +68,12 @@ def train(model: GPTLanguageModel, text: str, *, steps=100, batch_size=4,
         value = float(loss.to_flat_list()[0])
         history.append(value)
         if step == 0 or (step + 1) % log_every == 0 or step + 1 == steps:
-            print(f"step {step + 1}/{steps} loss={value:.6f}")
+            message = f"step {step + 1}/{steps} train_loss={value:.6f}"
+            if validation_text is not None:
+                validation_loss = evaluate(
+                    model, validation_text, batch_size=batch_size,
+                    batches=evaluation_batches, seed=seed + 10_000,
+                )
+                message += f" validation_loss={validation_loss:.6f}"
+            print(message)
     return history

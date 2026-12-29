@@ -21,9 +21,9 @@ RID-GPT is being moved toward on-device inference so users do not need to keep a
 rid-gpt-export-browser --checkpoint checkpoints/model.json --output web/models/model.ridgpt
 ```
 
-The first browser runtime is a JavaScript float64 reference implementation. It verifies artifact and tensor checksums, validates model shapes and tokenizer identity, and runs inference locally. CI compares its logits with the Python RID-GPT model. WebGPU acceleration, WASM fallback, browser model management, and the final privacy-focused interface are follow-up implementation work; they are not claimed as complete yet.
+The browser runtime includes a JavaScript float64 reference implementation and an initial hybrid WebGPU backend. The WebGPU backend accelerates linear projections in float32 while causal attention and layer normalization remain on the CPU. The website selects it only after runtime parity checks and otherwise falls back to the CPU reference. Hardware-wide WebGPU qualification and performance benchmarking are still pending; WASM is not implemented. The website supports local file loading, cancellable model downloads, a separate public-model cache, and local conversation clearing. No trained model is bundled or advertised as a capable chatbot.
 
-The browser model artifact is a public static download. Prompts and generated responses are not part of that download and must remain on-device. Users should only download model artifacts from a source they trust.
+The browser model artifact is a public static download. Prompts and generated responses stay on-device in local mode. Optional remote mode requires a personal endpoint with a strong bearer token and exact-origin CORS; the browser keeps the token in memory only. The endpoint operator must configure `RID_GPT_API_TOKEN` (at least 32 characters) and `RID_GPT_ALLOWED_ORIGINS`. A unique URL is not authentication. Users should only download model artifacts from a source they trust.
 
 ## Web-backed chatbot
 

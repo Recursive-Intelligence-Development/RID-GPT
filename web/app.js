@@ -339,10 +339,11 @@
     chatController = controller;
     try {
       let answer;
+      let localPromptTokens = null;
       if (mode === "local") {
-        const promptTokens = engine.encode(message).slice(-engine.config.context_length);
-        const generated = await engine.generate(promptTokens, 64);
-        answer = engine.decode(generated.slice(promptTokens.length)).trim();
+        localPromptTokens = engine.encode(message).slice(-engine.config.context_length);
+        const generated = await engine.generate(localPromptTokens, 64);
+        answer = engine.decode(generated.slice(localPromptTokens.length)).trim();
         if (!answer) answer = "The model produced no continuation. Try a different prompt.";
       } else {
         const response = await fetch(apiBase + "/api/chat", {
@@ -369,6 +370,22 @@
       history.push({ role: "user", content: message }, { role: "assistant", content: answer });
       history = history.slice(-MAX_HISTORY_MESSAGES);
     } catch (error) {
+      if (mode === "local" && engine && engine.runtime === "webgpu-f32-hybrid"
+        && (engine.lost || engine.failed) && engine.reference) {
+        engine = engine.reference;
+        setStatus("online", "Local model ready", "WebGPU failed; continued with CPU reference");
+        try {
+          const generated = engine.generate(localPromptTokens, 64);
+          answer = engine.decode(generated.slice(localPromptTokens.length)).trim();
+          pending.classList.remove("pending");
+          pending.querySelector(".bubble").textContent = answer || "The model produced no continuation. Try a different prompt.";
+          history.push({ role: "user", content: message }, { role: "assistant", content: answer });
+          history = history.slice(-MAX_HISTORY_MESSAGES);
+          return;
+        } catch (fallbackError) {
+          error = fallbackError;
+        }
+      }
       pending.classList.remove("pending");
       pending.classList.add("error");
       pending.querySelector(".bubble").textContent = "RID-GPT could not respond: " + error.message;

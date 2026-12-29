@@ -50,15 +50,24 @@
     }
     const config = header.config;
     if (!config || config.vocab_size !== 256 || !Number.isInteger(config.context_length)
-      || config.context_length < 1 || !Number.isInteger(config.model_dim) || config.model_dim < 1
-      || !Number.isInteger(config.heads) || config.heads < 1 || config.model_dim % config.heads !== 0
-      || !Number.isInteger(config.layers) || config.layers < 1
-      || !Number.isInteger(config.feedforward_dim) || config.feedforward_dim < config.model_dim) {
-      fail("invalid model configuration");
+      || config.context_length < 1 || config.context_length > 4096
+      || !Number.isInteger(config.model_dim) || config.model_dim < 1 || config.model_dim > 4096
+      || !Number.isInteger(config.heads) || config.heads < 1 || config.heads > 128
+      || config.model_dim % config.heads !== 0
+      || !Number.isInteger(config.layers) || config.layers < 1 || config.layers > 64
+      || !Number.isInteger(config.feedforward_dim) || config.feedforward_dim < config.model_dim
+      || config.feedforward_dim > 16384) {
+      fail("invalid or excessive model configuration");
     }
     if (!header.tokenizer || header.tokenizer.format !== "utf8-byte-v1"
       || header.tokenizer.vocab_size !== config.vocab_size) {
       fail("tokenizer and model vocabulary do not match");
+    }
+    const expectedTokenizerFingerprint = await sha256(
+      new TextEncoder().encode('{"format":"utf8-byte-v1","vocab_size":256}')
+    );
+    if (header.tokenizer.fingerprint !== expectedTokenizerFingerprint) {
+      fail("tokenizer fingerprint mismatch");
     }
     if (header.weight_dtype !== "float64" || header.endianness !== "little"
       || !Array.isArray(header.tensors) || header.tensors.length !== header.tensor_count) {
@@ -67,6 +76,10 @@
 
     const payloadStart = 12 + headerLength;
     const payload = bytes.subarray(payloadStart);
+    if (!Number.isSafeInteger(header.payload_nbytes) || header.payload_nbytes < 0
+      || header.payload_nbytes > 512 * 1024 * 1024) {
+      fail("weight payload exceeds the supported allocation budget");
+    }
     if (payload.byteLength !== header.payload_nbytes) fail("weight payload length mismatch");
     if (await sha256(payload) !== header.payload_sha256) fail("weight payload checksum mismatch");
 
@@ -279,8 +292,11 @@
       if (!Number.isInteger(maxNewTokens) || maxNewTokens < 0 || maxNewTokens > 4096) {
         throw new RangeError("maxNewTokens must be an integer from 0 to 4096");
       }
+      if (!Array.isArray(promptIds) || !promptIds.length
+        || promptIds.some((id) => !Number.isInteger(id) || id < 0 || id >= this.config.vocab_size)) {
+        throw new RangeError("promptIds must be a non-empty array of valid token IDs");
+      }
       const tokens = Array.from(promptIds);
-      if (!tokens.length) throw new RangeError("promptIds cannot be empty");
       for (let step = 0; step < maxNewTokens; step += 1) {
         const context = tokens.slice(-this.config.context_length);
         const logits = this.forward(context).data;

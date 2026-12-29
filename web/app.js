@@ -61,7 +61,7 @@
       const url = new URL(value);
       const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
       return (url.protocol === "https:" || (local && url.protocol === "http:"))
-        && !url.username && !url.password && !url.hash;
+        && !url.username && !url.password && !url.search && !url.hash;
     } catch {
       return false;
     }
@@ -273,8 +273,8 @@
       settingsError.textContent = "Enter a valid HTTPS personal endpoint URL (HTTP is allowed for localhost only).";
       return;
     }
-    if (!token || token.length < 24) {
-      settingsError.textContent = "Enter the endpoint's bearer token (at least 24 characters).";
+    if (!token || token.length < 32) {
+      settingsError.textContent = "Enter a strong endpoint bearer token (at least 32 characters).";
       return;
     }
     apiBase = value;
@@ -391,6 +391,7 @@
     if (downloadController) downloadController.abort();
   });
   $("clear-model").addEventListener("click", clearCachedModel);
+  $("clear-history").addEventListener("click", resetConversation);
   $("use-remote").addEventListener("click", useRemoteMode);
   $("use-local").addEventListener("click", () => {
     apiToken = "";

@@ -19,4 +19,7 @@ def test_prompt_evaluation_is_reproducible():
     second = evaluate_prompts(model, ["Once upon a time"], max_new_tokens=8)
     assert first == second
     assert len(first["samples"]) == 1
+    assert first["decoding"] == {
+        "strategy": "top-k", "temperature": 0.8, "top_k": 40, "seed": 17,
+    }
     assert first["human_review_checklist"]

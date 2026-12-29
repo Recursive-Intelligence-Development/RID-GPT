@@ -22,6 +22,7 @@ async function main() {
       "logit mismatch at index " + index + ": " + actual[index] + " vs " + expected.logits[index]
     );
   }
+  assert.deepEqual(engine.generate(expected.tokens, 3), expected.generated);
   assert.equal(engine.decode(engine.encode("RID-GPT / മലയാളം / 日本語")), "RID-GPT / മലയാളം / 日本語");
   console.log("browser runtime parity passed for " + actual.length + " logits");
 }

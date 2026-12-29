@@ -1,0 +1,115 @@
+"""Retrieval-backed chat orchestration for the first RID-GPT release."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from rid_v3.tools import ToolCall, ToolRegistry
+
+from .generation import generate
+from .model import GPTLanguageModel
+from .tokenizer import ByteTokenizer
+from .web_search import TavilySearchProvider, WebSearchError, register_web_search_tool
+
+
+@dataclass(frozen=True)
+class ChatSource:
+    title: str
+    url: str
+    snippet: str
+    score: float | None = None
+
+
+@dataclass(frozen=True)
+class ChatResponse:
+    question: str
+    answer: str
+    sources: tuple[ChatSource, ...]
+    model_generated: bool
+
+
+class RIDChatbot:
+    """Search-backed chatbot with an optional trained RID-GPT answer model.
+
+    Without a checkpoint, the bootstrap mode returns source-grounded snippets
+    directly and explicitly marks the response as retrieval-only. With a
+    trained model, retrieved evidence is added to the prompt and RID-GPT
+    generates the answer.
+    """
+
+    def __init__(
+        self,
+        provider: TavilySearchProvider,
+        *,
+        model: GPTLanguageModel | None = None,
+        max_results: int = 5,
+        max_new_tokens: int = 160,
+    ) -> None:
+        if type(max_results) is not int or not 1 <= max_results <= 5:
+            raise ValueError("max_results must be an integer from 1 to 5")
+        if type(max_new_tokens) is not int or max_new_tokens <= 0:
+            raise ValueError("max_new_tokens must be a positive integer")
+        if model is not None and not isinstance(model, GPTLanguageModel):
+            raise TypeError("model must be a GPTLanguageModel or None")
+        self.model = model
+        self.max_results = max_results
+        self.max_new_tokens = max_new_tokens
+        self.registry = ToolRegistry(max_calls=1)
+        register_web_search_tool(self.registry, provider)
+        self.tokenizer = ByteTokenizer()
+
+    def ask(self, question: str) -> ChatResponse:
+        if not isinstance(question, str) or not question.strip():
+            raise ValueError("question must be a non-empty string")
+        result = self.registry.execute(ToolCall(
+            "web_search",
+            {"query": question.strip(), "max_results": self.max_results},
+            call_id="rid-gpt-search",
+        ))
+        if not result.ok:
+            raise WebSearchError(result.error or "web search failed")
+
+        raw_results = result.output["results"]
+        sources = tuple(
+            ChatSource(
+                title=item["title"],
+                url=item["url"],
+                snippet=item["snippet"],
+                score=item.get("score"),
+            )
+            for item in raw_results
+        )
+        if self.model is None:
+            answer = self._retrieval_answer(sources)
+            return ChatResponse(question, answer, sources, False)
+
+        prompt = self._build_prompt(question, sources)
+        prompt_ids = self.tokenizer.encode(prompt)[-self.model.config.context_length:]
+        generated = generate(self.model, prompt_ids, self.max_new_tokens)
+        answer = self.tokenizer.decode(generated[len(prompt_ids):]).strip()
+        if not answer:
+            answer = "The RID-GPT model did not generate a response for the retrieved context."
+        return ChatResponse(question, answer, sources, True)
+
+    @staticmethod
+    def _retrieval_answer(sources: tuple[ChatSource, ...]) -> str:
+        if not sources:
+            return "I couldn't find relevant web sources for that question."
+        lines = [
+            "I found these relevant web sources. This bootstrap response presents retrieved evidence directly; it is not yet synthesized by the RID-GPT language model:"
+        ]
+        for index, source in enumerate(sources, 1):
+            lines.append(f"\n[{index}] **{source.title}**\n{source.snippet}\nSource: {source.url}")
+        return "\n".join(lines)
+
+    @staticmethod
+    def _build_prompt(question: str, sources: tuple[ChatSource, ...]) -> str:
+        evidence = "\n".join(
+            f"[{index}] {source.title}\n{source.snippet}\nURL: {source.url}"
+            for index, source in enumerate(sources, 1)
+        )
+        return (
+            "You are RID-GPT. Answer the user's question using the supplied web evidence. "
+            "Do not invent facts. If evidence is insufficient, say so. Cite sources as [1], [2].\n\n"
+            f"Question: {question}\n\nWeb evidence:\n{evidence}\n\nAnswer:"
+        )

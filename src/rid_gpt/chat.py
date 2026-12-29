@@ -4,12 +4,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from rid_v3.tools import ToolCall, ToolRegistry
 
 from .generation import generate
 from .model import GPTLanguageModel
 from .tokenizer import ByteTokenizer
-from .web_search import TavilySearchProvider, WebSearchError, register_web_search_tool
+from .web_search import TavilySearchProvider, WebSearchError
 
 
 @dataclass(frozen=True)
@@ -55,8 +54,7 @@ class RIDChatbot:
         self.model = model
         self.max_results = max_results
         self.max_new_tokens = max_new_tokens
-        self.registry = ToolRegistry(max_calls=1)
-        register_web_search_tool(self.registry, provider)
+        self.provider = provider
         self.tokenizer = ByteTokenizer()
         self.history: list[tuple[str, str]] = []
 
@@ -77,22 +75,18 @@ class RIDChatbot:
             context_budget = 400 - len(prefix) - len(suffix)
             if context_budget > 0:
                 search_query = prefix + context[-context_budget:] + suffix
-        result = self.registry.execute(ToolCall(
-            "web_search",
-            {"query": search_query, "max_results": self.max_results},
-            call_id="rid-gpt-search",
-        ))
-        if not result.ok:
-            raise WebSearchError(result.error or "web search failed")
-
-        raw_results = result.output["results"]
-        provider_answer = result.output.get("answer")
+        try:
+            provider_answer, raw_results = self.provider.search_with_answer(
+                search_query, max_results=self.max_results,
+            )
+        except WebSearchError:
+            raise
         sources = tuple(
             ChatSource(
-                title=item["title"],
-                url=item["url"],
-                snippet=item["snippet"],
-                score=item.get("score"),
+                title=item.title,
+                url=item.url,
+                snippet=item.snippet,
+                score=item.score,
             )
             for item in raw_results
         )

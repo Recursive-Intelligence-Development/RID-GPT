@@ -57,6 +57,7 @@ class RIDChatbot:
         self.registry = ToolRegistry(max_calls=1)
         register_web_search_tool(self.registry, provider)
         self.tokenizer = ByteTokenizer()
+        self.history: list[tuple[str, str]] = []
 
     def ask(self, question: str) -> ChatResponse:
         if not isinstance(question, str) or not question.strip():
@@ -81,14 +82,21 @@ class RIDChatbot:
         )
         if self.model is None:
             answer = self._retrieval_answer(sources)
+            self.history.append((question, answer))
             return ChatResponse(question, answer, sources, False)
 
-        prompt = self._build_prompt(question, sources)
+        if not sources:
+            answer = "I could not find supporting web evidence for that question."
+            self.history.append((question, answer))
+            return ChatResponse(question, answer, sources, False)
+
+        prompt = self._build_prompt(question, sources, self.history[-6:])
         prompt_ids = self.tokenizer.encode(prompt)[-self.model.config.context_length:]
         generated = generate(self.model, prompt_ids, self.max_new_tokens)
         answer = self.tokenizer.decode(generated[len(prompt_ids):]).strip()
         if not answer:
             answer = "The RID-GPT model did not generate a response for the retrieved context."
+        self.history.append((question, answer))
         return ChatResponse(question, answer, sources, True)
 
     @staticmethod
@@ -107,6 +115,10 @@ class RIDChatbot:
         evidence = "\n".join(
             f"[{index}] {source.title}\n{source.snippet}\nURL: {source.url}"
             for index, source in enumerate(sources, 1)
+        )
+        prior_turns = "\\n".join(
+            f"User: {past_question}\\nRID-GPT: {past_answer}"
+            for past_question, past_answer in (history or [])
         )
         return (
             "You are RID-GPT. Answer the user's question using the supplied web evidence. "

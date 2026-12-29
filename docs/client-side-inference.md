@@ -32,7 +32,7 @@ The artifact must contain:
 
 The browser runtime must reject unsupported versions, invalid shapes, mismatched tokenizer/model vocabulary, truncated data, and checksum failures. Never silently reinterpret a checkpoint.
 
-Implement the browser operators to match the actual RID-GPT/RIDPy architecture. The first CPU reference runtime supports the current byte-tokenizer Transformer only. Establish Python-vs-browser numerical parity using fixed token inputs and logits before enabling generation. Do not claim WebGPU acceleration or parity based only on plausible-looking text.
+Implement the browser operators to match the actual RID-GPT/RIDPy architecture. The first CPU reference runtime supports the current byte-tokenizer Transformer only. Establish Python-vs-browser numerical parity using fixed token inputs and logits before enabling generation. Do not claim WebGPU acceleration or parity based only on plausible-looking text. The current CPU parity harness compares four deterministic token fixtures (including a single-token input, byte-boundary values, and a full-context input), checks every returned logit with a relative/absolute tolerance of `1e-8 * max(1, abs(reference))`, and checks three-step greedy generation. It also verifies deterministic byte-identical exports, UTF-8 round trips, invalid token rejection, malformed header rejection, and payload-checksum rejection. These tests establish the current CPU reference contract; they do not qualify WebGPU.
 
 Keep the existing JSON V1/V2 checkpoints loadable by Python. Add an explicit export command for the browser artifact; do not replace or mutate source checkpoints. New tokenizer-aware checkpoints must include their tokenizer so the exported browser artifact is self-contained.
 

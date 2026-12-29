@@ -34,6 +34,7 @@ def fake_opener(request, timeout):
     assert payload["query"] == "RIDPy tool calling"
     assert payload["max_results"] == 2
     return FakeResponse({
+        "answer": "RID is an AI development framework that provides model-building capabilities.",
         "results": [
             {
                 "title": "RIDPy documentation",
@@ -79,7 +80,8 @@ def test_chatbot_returns_retrieval_results_with_source_urls():
     chatbot = RIDChatbot(provider, max_results=2)
     response = chatbot.ask("RIDPy tool calling")
     assert response.model_generated is False
-    assert "not yet synthesized" in response.answer
+    assert response.answer.startswith("RID is an AI development framework")
+    assert response.answer_source == "tavily"
     assert len(response.sources) == 2
     assert response.sources[0].url == "https://example.org/ridpy"
 

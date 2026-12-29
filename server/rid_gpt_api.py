@@ -6,6 +6,7 @@ Set RID_GPT_CHECKPOINT to a trained checkpoint JSON file.
 from __future__ import annotations
 
 import os
+from threading import Lock
 from pathlib import Path
 from typing import Literal
 
@@ -22,6 +23,7 @@ MAX_HISTORY_TURNS = 6
 MAX_MESSAGE_CHARS = 2000
 model = None
 load_error = None
+inference_lock = Lock()
 
 app = FastAPI(title="RID-GPT API", version="0.1.0")
 origins = [item.strip() for item in os.environ.get("RID_GPT_ALLOWED_ORIGINS", "*").split(",") if item.strip()]
@@ -80,7 +82,10 @@ def chat(request: ChatRequest):
     tokenizer = ByteTokenizer()
     prompt_ids = tokenizer.encode(prompt)[-model.config.context_length:]
     try:
-        output = generate(model, prompt_ids, request.max_new_tokens)
+        # RID-GPT shares one in-memory model. Serialize generation so concurrent
+        # requests cannot race while generate() switches the model's train/eval mode.
+        with inference_lock:
+            output = generate(model, prompt_ids, request.max_new_tokens)
         answer = tokenizer.decode(output[len(prompt_ids):]).strip()
     except Exception as exc:
         raise HTTPException(status_code=500, detail="RID-GPT generation failed.") from exc

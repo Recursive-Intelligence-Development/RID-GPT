@@ -2,7 +2,7 @@ name: Deploy RID-GPT website
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "feat/rid-gpt-website-refresh"]
     paths:
       - "web/**"
       - ".github/workflows/pages.yml"

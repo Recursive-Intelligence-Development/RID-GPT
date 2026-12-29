@@ -10,9 +10,11 @@ The dark responsive interface provides:
 - A health indicator that distinguishes an unreachable API from an API with no loaded checkpoint.
 - Conversation history sent with each request, bounded to the latest six turns.
 - Keyboard-friendly message composition (Enter to send, Shift+Enter for a newline).
+- Keyboard-submittable connection settings, Escape-to-close behavior, and announced connection status.
+- Stale health-check protection so an older request cannot overwrite the latest connection state.
 - Safe text rendering; model output is inserted as text, never interpreted as HTML.
 
-The endpoint is saved in browser local storage. The interface accepts HTTPS URLs and HTTP only for localhost development. Do not place private API credentials in browser-side code.
+The endpoint is saved in browser local storage. The interface accepts HTTPS URLs and HTTP only for localhost development. Do not place private API credentials in browser-side code. The client uses `textContent` for model output; it does not interpret model responses as HTML.
 
 ## GitHub Pages
 
@@ -39,3 +41,7 @@ The API exposes `GET /health` and `POST /api/chat`. The browser sends recent con
 ## Model capability
 
 The Alice-trained byte-level checkpoint is a training baseline, not a general-purpose assistant. The interface must not imply that it has capabilities that have not been demonstrated. The API returns RID-GPT model output and does not silently substitute another model provider.
+
+## Website checks
+
+The Python test suite validates unique page IDs, JavaScript-to-HTML element references, local asset paths, the absence of inline event handlers, safe text rendering, and keyboard access to connection settings. CI also runs `node --check web/app.js`.

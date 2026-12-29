@@ -201,10 +201,15 @@ def chat_main():
     parser.add_argument("--checkpoint", help="Optional trained RID-GPT checkpoint")
     parser.add_argument("--max-results", type=int, default=5)
     parser.add_argument("--max-new-tokens", type=int, default=160)
+    parser.add_argument("--temperature", type=float, default=0.8)
+    parser.add_argument("--top-k", type=int, default=40)
     args = parser.parse_args()
     model = load_checkpoint(args.checkpoint) if args.checkpoint else None
-    chatbot = RIDChatbot(TavilySearchProvider(), model=model,
-                         max_results=args.max_results, max_new_tokens=args.max_new_tokens)
+    chatbot = RIDChatbot(
+        TavilySearchProvider(), model=model, max_results=args.max_results,
+        max_new_tokens=args.max_new_tokens, temperature=args.temperature,
+        top_k=args.top_k,
+    )
     mode = "trained RID-GPT model + web evidence" if model else "Tavily web-answer bootstrap"
     print(f"RID-GPT ({mode}). Ask a question; enter /exit to quit.")
     while True:

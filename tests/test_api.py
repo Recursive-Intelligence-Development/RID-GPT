@@ -21,12 +21,12 @@ def test_health_and_chat_require_personal_endpoint_bearer_auth(tmp_path, monkeyp
     checkpoint = tmp_path / "model.json"
     tiny_checkpoint(checkpoint)
     monkeypatch.setattr(rid_gpt_api, "CHECKPOINT", checkpoint)
-    monkeypatch.setenv("RID_GPT_API_TOKEN", "test-personal-secret")
+    monkeypatch.setenv("RID_GPT_API_TOKEN", "rid-gpt-personal-secret-value-1234567890")
 
     with TestClient(rid_gpt_api.app) as client:
         assert client.get("/health").status_code == 401
         assert client.post("/api/chat", json={"message": "Hello"}).status_code == 401
-        headers = {"Authorization": "Bearer test-personal-secret"}
+        headers = {"Authorization": "Bearer rid-gpt-personal-secret-value-1234567890"}
         health = client.get("/health", headers=headers)
         assert health.status_code == 200
         assert health.json() == {"status": "ok", "model_loaded": True}
@@ -52,21 +52,21 @@ def test_endpoint_fails_closed_when_authentication_is_not_configured(monkeypatch
 
 def test_chat_returns_service_unavailable_without_checkpoint(tmp_path, monkeypatch):
     monkeypatch.setattr(rid_gpt_api, "CHECKPOINT", tmp_path / "missing.json")
-    monkeypatch.setenv("RID_GPT_API_TOKEN", "test-personal-secret")
+    monkeypatch.setenv("RID_GPT_API_TOKEN", "rid-gpt-personal-secret-value-1234567890")
 
     with TestClient(rid_gpt_api.app) as client:
-        headers = {"Authorization": "Bearer test-personal-secret"}
+        headers = {"Authorization": "Bearer rid-gpt-personal-secret-value-1234567890"}
         assert client.get("/health", headers=headers).json()["model_loaded"] is False
         response = client.post("/api/chat", headers=headers, json={"message": "Hello"})
         assert response.status_code == 503
 
 
 def test_chat_rejects_invalid_generation_limits(monkeypatch):
-    monkeypatch.setenv("RID_GPT_API_TOKEN", "test-personal-secret")
+    monkeypatch.setenv("RID_GPT_API_TOKEN", "rid-gpt-personal-secret-value-1234567890")
     with TestClient(rid_gpt_api.app) as client:
         response = client.post(
             "/api/chat",
-            headers={"Authorization": "Bearer test-personal-secret"},
+            headers={"Authorization": "Bearer rid-gpt-personal-secret-value-1234567890"},
             json={"message": "Hello", "max_new_tokens": 10000},
         )
         assert response.status_code == 422

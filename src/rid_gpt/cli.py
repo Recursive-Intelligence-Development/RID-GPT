@@ -1,9 +1,14 @@
 """Command-line entry points."""
 
 import argparse
+import hashlib
+import json
+from pathlib import Path
 
 from .checkpoint import load_checkpoint, save_checkpoint
 from .config import GPTConfig
+from .data import split_text
+from .evaluation import evaluate, perplexity
 from .generation import generate
 from .model import GPTLanguageModel
 from .tokenizer import ByteTokenizer
@@ -11,8 +16,8 @@ from .training import train
 
 
 def train_main():
-    parser = argparse.ArgumentParser(description="Train a small RID-GPT language model")
-    parser.add_argument("--text", required=True, help="UTF-8 training text file")
+    parser = argparse.ArgumentParser(description="Train and evaluate a small RID-GPT language model")
+    parser.add_argument("--text", required=True, help="UTF-8 corpus file; split contiguously into train and validation")
     parser.add_argument("--checkpoint", default="checkpoints/rid-gpt.json")
     parser.add_argument("--steps", type=int, default=100)
     parser.add_argument("--batch-size", type=int, default=4)
@@ -21,20 +26,58 @@ def train_main():
     parser.add_argument("--heads", type=int, default=4)
     parser.add_argument("--layers", type=int, default=1)
     parser.add_argument("--learning-rate", type=float, default=0.001)
+    parser.add_argument("--validation-fraction", type=float, default=0.1)
+    parser.add_argument("--evaluation-batches", type=int, default=8)
+    parser.add_argument("--seed", type=int, default=17)
     args = parser.parse_args()
+
+    corpus_path = Path(args.text)
+    corpus_text = corpus_path.read_text(encoding="utf-8")
+    training_text, validation_text = split_text(corpus_text, args.validation_fraction)
     config = GPTConfig(
         context_length=args.context_length, model_dim=args.model_dim,
         heads=args.heads, layers=args.layers,
-        feedforward_dim=args.model_dim * 2,
+        feedforward_dim=args.model_dim * 2, seed=args.seed,
     )
+    tokenizer = ByteTokenizer()
+    if len(tokenizer.encode(training_text)) <= config.context_length:
+        parser.error("training portion must contain more bytes than --context-length")
+    if len(tokenizer.encode(validation_text)) <= config.context_length:
+        parser.error("validation portion must contain more bytes than --context-length")
+
     model = GPTLanguageModel(config)
     history = train(
-        model, open(args.text, encoding="utf-8").read(),
-        steps=args.steps, batch_size=args.batch_size,
-        learning_rate=args.learning_rate,
+        model, training_text, steps=args.steps, batch_size=args.batch_size,
+        learning_rate=args.learning_rate, seed=args.seed,
+        validation_text=validation_text, evaluation_batches=args.evaluation_batches,
+    )
+    validation_loss = evaluate(
+        model, validation_text, batch_size=args.batch_size,
+        batches=args.evaluation_batches, seed=args.seed + 10_000,
     )
     save_checkpoint(model, args.checkpoint)
-    print(f"saved checkpoint: {args.checkpoint}; final loss={history[-1]:.6f}")
+    report = {
+        "format": "rid-gpt-training-report-v1",
+        "corpus_sha256": hashlib.sha256(corpus_text.encode("utf-8")).hexdigest(),
+        "training_bytes": len(tokenizer.encode(training_text)),
+        "validation_bytes": len(tokenizer.encode(validation_text)),
+        "config": config.to_dict(),
+        "steps": args.steps,
+        "batch_size": args.batch_size,
+        "learning_rate": args.learning_rate,
+        "validation_fraction": args.validation_fraction,
+        "evaluation_batches": args.evaluation_batches,
+        "seed": args.seed,
+        "final_training_loss": history[-1],
+        "validation_loss": validation_loss,
+        "validation_perplexity": perplexity(validation_loss),
+    }
+    report_path = Path(args.checkpoint).with_suffix(Path(args.checkpoint).suffix + ".training.json")
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(f"saved checkpoint: {args.checkpoint}")
+    print(f"saved training report: {report_path}")
+    print(f"held-out loss={validation_loss:.6f} perplexity={perplexity(validation_loss):.4f}")
 
 
 def generate_main():

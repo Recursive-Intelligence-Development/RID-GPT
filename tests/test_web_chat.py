@@ -33,6 +33,7 @@ def fake_opener(request, timeout):
     payload = json.loads(request.data.decode("utf-8"))
     assert payload["query"] == "RIDPy tool calling"
     assert payload["max_results"] == 2
+    assert payload["include_answer"] in (False, "basic")
     return FakeResponse({
         "answer": "RID is an AI development framework that provides model-building capabilities.",
         "results": [
@@ -165,3 +166,11 @@ def test_chat_cli_runs_interactive_web_chat(monkeypatch, capsys):
     assert "RID is an AI development framework. [1]" in output
     assert "https://example.org/rid" in output
     assert "Goodbye." in output
+
+
+
+def test_provider_returns_basic_web_answer_with_sources():
+    provider = TavilySearchProvider("test-key", timeout=3, opener=fake_opener)
+    answer, results = provider.search_with_answer("RIDPy tool calling", max_results=2)
+    assert answer.startswith("RID is an AI development framework")
+    assert len(results) == 2

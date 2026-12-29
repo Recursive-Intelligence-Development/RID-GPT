@@ -22,34 +22,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Download RID-GPT source
-        env:
-          SOURCE_REF: ${{ github.sha }}
-        run: |
-          curl --fail --location --silent --show-error \
-            "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${SOURCE_REF}" \
-            --output source.tar.gz
-          mkdir source
-          tar -xzf source.tar.gz --strip-components=1 -C source
+      - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Install the exact merged RIDPy framework
-        env:
-          RIDPY_REF: a6c199ec73ca215ebf1c0522bbccc8373b4d0b6c6393227230141c32b0caf404
-        run: |
-          curl --fail --location --silent --show-error \
-            "https://api.github.com/repos/Recursive-Intelligence-Development/Recursive-Intelligence-Development/tarball/${RIDPY_REF}" \
-            --output ridpy-source.tar.gz
-          mkdir ridpy-source
-          tar -xzf ridpy-source.tar.gz --strip-components=1 -C ridpy-source
-          python -m pip install ./ridpy-source/packages/rid-v3-core
-          python -m pip install ./source[dev]
+      - name: Install RIDPy from PyPI
+        run: python -m pip install ridpy
+
+      - name: Install RID-GPT and experiment dependencies
+        run: python -m pip install -e ".[dev]"
 
       - name: Download and normalize Project Gutenberg eBook 11
-        working-directory: source
         run: |
           mkdir -p data
           curl --fail --location --silent --show-error \
@@ -61,19 +46,17 @@ jobs:
           end = raw.find("*** END OF THE PROJECT GUTENBERG EBOOK")
           if start < 0 or end <= start:
               raise SystemExit("Project Gutenberg boundary markers were not found")
-          body = raw[raw.find("\\n", start) + 1:end].strip()
+          body = raw[raw.find("\n", start) + 1:end].strip()
           if len(body.encode("utf-8")) < 20000:
               raise SystemExit("Downloaded benchmark corpus is unexpectedly small")
-          Path("data/alice.txt").write_text(body + "\\n", encoding="utf-8")
+          Path("data/alice.txt").write_text(body + "\n", encoding="utf-8")
           print(f"normalized corpus: {len(body.encode('utf-8'))} UTF-8 bytes")
           PY
 
       - name: Run tests
-        working-directory: source
         run: python -m pytest
 
       - name: Train the baseline model
-        working-directory: source
         run: |
           rid-gpt-train --text data/alice.txt --checkpoint artifacts/alice-baseline.json \
             --experiment-name alice-byte-baseline --steps 60 --batch-size 1 \
@@ -82,7 +65,6 @@ jobs:
             --evaluation-batches 8 --seed 17
 
       - name: Evaluate fixed prompts
-        working-directory: source
         run: |
           rid-gpt-evaluate --checkpoint artifacts/alice-baseline.json \
             --prompts experiments/prompts.json \
@@ -93,9 +75,9 @@ jobs:
         with:
           name: rid-gpt-alice-baseline-${{ github.sha }}
           path: |
-            source/data/alice.txt
-            source/artifacts/alice-baseline.json
-            source/artifacts/alice-baseline.json.training.json
-            source/artifacts/alice-generated-samples.json
+            data/alice.txt
+            artifacts/alice-baseline.json
+            artifacts/alice-baseline.json.training.json
+            artifacts/alice-generated-samples.json
           if-no-files-found: error
           retention-days: 30

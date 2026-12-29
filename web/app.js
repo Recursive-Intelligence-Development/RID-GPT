@@ -125,8 +125,9 @@
     if (!globalThis.navigator || !navigator.gpu || !globalThis.RIDGPTWebGPU) {
       return { engine: reference, note: "WebGPU unavailable; using JavaScript reference." };
     }
+    let accelerated = null;
     try {
-      const accelerated = await RIDGPTWebGPU.RIDGPTWebGPUEngine.fromArrayBuffer(buffer);
+      accelerated = await RIDGPTWebGPU.RIDGPTWebGPUEngine.fromArrayBuffer(buffer);
       const fixtures = [[0], [72, 101, 108, 108], [255, 0, 195, 169, 10]];
       for (const tokens of fixtures) {
         const [cpu, gpu] = await Promise.all([
@@ -160,6 +161,7 @@
       }
       return { engine: accelerated, note: "WebGPU initialized and passed load-time parity checks." };
     } catch (error) {
+      if (accelerated) accelerated.dispose();
       return { engine: reference, note: "WebGPU unavailable or failed parity; using CPU reference (" + error.message + ")." };
     }
   }

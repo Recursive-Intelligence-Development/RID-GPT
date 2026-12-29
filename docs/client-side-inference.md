@@ -58,6 +58,21 @@ Replace API endpoint settings and health checks with:
 
 Preserve the existing RID-GPT visual identity, responsive behavior, accessibility, keyboard support, safe text rendering, and reduced-motion behavior. Never show an online/model-ready state until local model initialization succeeds.
 
+## Optional personal endpoint connection
+
+The default mode remains browser-local inference. A separate optional **Connect personal endpoint** mode may let a user connect the website to an endpoint they control or have been assigned.
+
+- The website has one canonical public Pages URL; the optional connection screen accepts or preconfigures the user's endpoint URL.
+- A user-specific endpoint URL is not authentication. The endpoint must authenticate each user and authorize access to that user's model/session.
+- Never place API keys, bearer tokens, passwords, or other credentials in URL paths, query strings, or fragments.
+- Prefer an explicit authorization flow (OAuth Authorization Code with PKCE where available) or a credential entered by the user and held in memory. Persistent credential storage must be opt-in and clearly explained.
+- Require HTTPS outside localhost, exact-origin CORS allowlisting, server-side authorization, request limits, and per-user isolation.
+- Label this mode clearly as remote inference: prompts and responses are sent to the selected endpoint. Do not describe it as device-private.
+- Do not silently switch from local mode to a personal endpoint when local inference fails.
+- The endpoint must be available while the user uses this mode. This option does not remove the hosting/uptime requirement for that endpoint.
+
+This optional mode is separate from the browser artifact exporter and local inference runtime. It must not be enabled by default.
+
 ## Security and reliability
 
 - Treat model artifacts as untrusted input; validate metadata, lengths, tensor dimensions, checksums, and allocation budgets before creating GPU buffers.

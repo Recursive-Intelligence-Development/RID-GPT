@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import json
+import math
 import os
 from typing import Any, Callable
 from urllib.error import HTTPError, URLError
@@ -118,7 +119,7 @@ class TavilySearchProvider:
             if parsed_url.scheme not in {"http", "https"} or not parsed_url.netloc:
                 continue
             score = item.get("score")
-            if type(score) not in (int, float) or (type(score) is float and not __import__("math").isfinite(score)):
+            if type(score) not in (int, float) or (type(score) is float and not math.isfinite(score)):
                 score = None
             published = item.get("published_date")
             results.append(WebSearchResult(

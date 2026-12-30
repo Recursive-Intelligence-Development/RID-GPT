@@ -13,6 +13,18 @@ RID-GPT is the first language-model implementation built with RIDPy. Its model, 
 
 This is a compact trainable baseline, not a pretrained general-purpose assistant or a claim of ChatGPT-scale capability.
 
+## Private browser inference (in progress)
+
+RID-GPT is being moved toward on-device inference so users do not need to keep a Python inference server running. A trained Python checkpoint can be exported to a versioned `.ridgpt` artifact:
+
+```bash
+rid-gpt-export-browser --checkpoint checkpoints/model.json --output web/models/model.ridgpt
+```
+
+The browser runtime includes a JavaScript float64 reference implementation, a WebAssembly float64 Transformer backend, and an initial hybrid WebGPU backend. The WASM module performs linear projections, layer normalization, and causal attention in WebAssembly; JavaScript marshals tensors and orchestrates the layer graph. CI compiles the module from `wasm/kernels.c` and checks CPU/WASM logits and greedy-generation parity. The website selects WebGPU after runtime parity checks, otherwise uses WASM after its own parity checks, and finally falls back to the JavaScript reference. The browser benchmark harness is exposed as `RIDGPTBenchmark.run({ cpu, wasm, webgpu }, prompts)`; real-device WebGPU qualification and representative performance measurements remain outstanding. The website supports local file loading, cancellable model downloads, a separate public-model cache, and local conversation clearing. No trained model is bundled or advertised as a capable chatbot.
+
+The browser model artifact is a public static download. Prompts and generated responses stay on-device in local mode. Optional remote mode requires a personal endpoint with a strong bearer token and exact-origin CORS; the browser keeps the token in memory only. The endpoint operator must configure `RID_GPT_API_TOKEN` (at least 32 characters) and `RID_GPT_ALLOWED_ORIGINS`. A unique URL is not authentication. Users should only download model artifacts from a source they trust.
+
 ## Web-backed chatbot
 
 RID-GPT uses RIDPy's function-tool execution API to call a web-search provider and return source snippets and URLs. The search adapter currently uses Tavily:

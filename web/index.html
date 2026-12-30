@@ -4,11 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#080b12">
+  <meta name="referrer" content="no-referrer">
   <meta name="description" content="RID-GPT — an evolving language-model implementation built with RIDPy.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https: http://localhost:* http://127.0.0.1:* http://[::1]:*; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>RID-GPT — Model interface</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -30,8 +29,8 @@
       <div class="sidebar-bottom">
         <span class="status-indicator" id="status-indicator" aria-hidden="true"></span>
         <div class="status-copy" role="status" aria-live="polite" aria-atomic="true">
-          <strong id="status-label">API not configured</strong>
-          <span id="status-detail">Connect an inference server</span>
+          <strong id="status-label">Local model not loaded</strong>
+          <span id="status-detail">Choose a trusted .ridgpt artifact</span>
         </div>
         <button class="icon-button" id="settings-toggle" type="button" aria-label="Connection settings" aria-controls="settings-panel" aria-expanded="false" title="Connection settings">⚙</button>
       </div>
@@ -42,24 +41,54 @@
       <header class="mobile-header">
         <a class="brand" href="./"><span class="brand-symbol" aria-hidden="true">R<span>/</span></span><span class="brand-name">RID<span>-GPT</span></span></a>
         <div class="mobile-actions">
+          <span class="mode-label" id="mode-label" role="status" aria-live="polite">LOCAL / ON DEVICE</span>
           <button class="mobile-new-chat" id="mobile-new-chat" type="button">＋ <span>New session</span></button>
           <button class="icon-button" id="mobile-settings" type="button" aria-label="Connection settings" aria-controls="settings-panel" aria-expanded="false">⚙</button>
         </div>
       </header>
 
-      <form class="settings-panel hidden" id="settings-panel" aria-labelledby="settings-title">
+      <section class="settings-panel hidden" id="settings-panel" aria-labelledby="settings-title">
         <div class="settings-heading">
-          <div><span class="eyebrow">SYSTEM / CONNECTION</span><h2 id="settings-title">Connect inference</h2></div>
+          <div><span class="eyebrow">SYSTEM / INFERENCE</span><h2 id="settings-title">Inference modes</h2></div>
           <button class="icon-button close-settings" id="settings-close" type="button" aria-label="Close settings">×</button>
         </div>
-        <label for="api-url">RID-GPT API base URL</label>
-        <div class="settings-controls">
-          <input id="api-url" type="url" inputmode="url" autocomplete="url" placeholder="https://your-rid-gpt-api.example.com">
-          <button class="primary-button" id="save-api" type="submit">Save endpoint</button>
-        </div>
-        <p class="settings-help">GitHub Pages serves this interface. Model inference runs separately on your RID-GPT API server. HTTPS is required, except for localhost development.</p>
-        <p class="settings-error" id="settings-error" role="alert"></p>
-      </form>
+
+        <section class="model-controls" aria-labelledby="local-mode-title">
+          <span class="section-label">DEFAULT / PRIVATE</span>
+          <h3 id="local-mode-title">Local browser inference</h3>
+          <label for="model-file">Load a model file from this device</label>
+          <input id="model-file" type="file" accept=".ridgpt,application/octet-stream">
+          <label for="model-url">Or download a public model artifact</label>
+          <div class="settings-controls">
+            <input id="model-url" type="url" inputmode="url" placeholder="https://host/model.ridgpt">
+            <button class="primary-button" id="load-model-url" type="button">Load model</button>
+          </div>
+          <div class="model-actions">
+            <button class="secondary-button" id="cancel-model-download" type="button" disabled>Cancel download</button>
+            <button class="secondary-button" id="clear-model" type="button">Clear cached model</button>
+            <button class="secondary-button" id="clear-history" type="button">Clear conversation history</button>
+          </div>
+          <progress id="model-progress" max="100" value="0" hidden></progress>
+          <p class="settings-help" id="model-status" role="status" aria-live="polite">No model loaded. Select a trusted .ridgpt artifact to begin.</p>
+        </section>
+
+        <div class="settings-divider"></div>
+        <section class="remote-controls" aria-labelledby="remote-mode-title">
+          <span class="section-label">OPTIONAL / REMOTE</span>
+          <h3 id="remote-mode-title">Connect personal endpoint</h3>
+          <p class="settings-help">Remote mode sends prompts and responses to your endpoint. The endpoint must enforce bearer-token authentication and isolate its user data. A unique URL is not authentication.</p>
+          <label for="api-url">Personal endpoint URL</label>
+          <input id="api-url" type="url" inputmode="url" autocomplete="url" placeholder="https://your-personal-endpoint.example.com">
+          <label for="api-token">Endpoint bearer token</label>
+          <input id="api-token" type="password" autocomplete="off" placeholder="Token held in memory only">
+          <div class="model-actions">
+            <button class="primary-button" id="use-remote" type="button">Use remote mode</button>
+            <button class="secondary-button" id="use-local" type="button">Use local mode</button>
+          </div>
+          <p class="settings-help">Remote endpoints must require RID_GPT_API_TOKEN and allow only the exact RID-GPT website origin through RID_GPT_ALLOWED_ORIGINS. The token is not saved in browser storage.</p>
+          <p class="settings-error" id="settings-error" role="alert"></p>
+        </section>
+      </section>
 
       <section class="conversation" aria-label="RID-GPT conversation">
         <div class="welcome" id="welcome">
@@ -68,9 +97,9 @@
             <div class="hero-copy">
               <p class="eyebrow">AN IMPLEMENTATION IN PROGRESS</p>
               <h1>Intelligence is<br><em>built,</em> not declared.</h1>
-              <p class="welcome-copy">RID-GPT is a language-model implementation built with RIDPy. This interface connects to the model you run—not a hidden hosted substitute.</p>
+              <p class="welcome-copy">RID-GPT is a language-model implementation built with RIDPy. Local browser inference is the default; an authenticated personal endpoint is an optional remote mode.</p>
               <div class="hero-actions">
-                <span class="availability"><i aria-hidden="true"></i> INFERENCE ENDPOINT REQUIRED</span>
+                <span class="availability"><i aria-hidden="true"></i> LOCAL MODEL NOT LOADED</span>
               </div>
             </div>
             <aside class="hero-aside" aria-label="Project details">
@@ -96,7 +125,7 @@
               <span class="prompt-number">03</span><span class="prompt-content"><strong>Unpack an idea</strong><small>Turn complexity into steps</small></span><span class="prompt-arrow" aria-hidden="true">↗</span>
             </button>
           </div>
-          <p class="welcome-footnote">Prompts are starting points. Responses depend on the checkpoint loaded by your connected API.</p>
+          <p class="welcome-footnote">Prompts are starting points. Load a trusted model artifact for local inference, or explicitly connect an authenticated personal endpoint.</p>
         </div>
         <div class="messages hidden" id="messages" aria-live="polite" aria-relevant="additions text"></div>
       </section>
@@ -109,10 +138,14 @@
             <button class="send-button" id="send" type="submit" aria-label="Send message" title="Send message"><span aria-hidden="true">↑</span></button>
           </div>
         </form>
-        <p class="disclaimer">RID-GPT is under development. Verify important information.</p>
+        <p class="disclaimer">RID-GPT is under development. Output quality depends on the selected checkpoint; this is not a validated general-purpose assistant. Verify important information.</p>
       </section>
     </main>
   </div>
+  <script src="./runtime.js"></script>
+  <script src="./webgpu.js"></script>
+  <script src="./wasm.js"></script>
+  <script src="./benchmark.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

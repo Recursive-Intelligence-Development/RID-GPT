@@ -34,6 +34,18 @@ jobs:
           mkdir source
           tar -xzf source.tar.gz --strip-components=1 -C source
 
+      - name: Build browser WebAssembly runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes clang lld
+          mkdir -p source/web/generated
+          clang --target=wasm32 -O3 -nostdlib source/wasm/kernels.c \
+            -Wl,--no-entry -Wl,--export-memory -Wl,--allow-undefined \
+            -Wl,--export=linear -Wl,--export=layer_norm \
+            -Wl,--export=causal_attention -Wl,--initial-memory=16777216 \
+            -Wl,--max-memory=1073741824 -o source/web/generated/rid_gpt_kernels.wasm
+          test -s source/web/generated/rid_gpt_kernels.wasm
+
       - name: Configure Pages
         uses: actions/configure-pages@v5
 

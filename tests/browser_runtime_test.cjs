@@ -5,10 +5,11 @@ globalThis.crypto = globalThis.crypto || webcrypto;
 
 const { RIDGPTBrowserEngine } = require("../web/runtime.js");
 const { RIDGPTWebGPUEngine } = require("../web/webgpu.js");
+const { RIDGPTWasmEngine } = require("../web/wasm.js");
 
 async function main() {
-  const [artifactPath, expectedPath] = process.argv.slice(2);
-  assert.ok(artifactPath && expectedPath, "artifact and expected fixture paths are required");
+  const [artifactPath, expectedPath, wasmPath] = process.argv.slice(2);
+  assert.ok(artifactPath && expectedPath && wasmPath, "artifact, expected fixture, and compiled WASM paths are required");
   const artifact = fs.readFileSync(artifactPath);
   const expected = JSON.parse(fs.readFileSync(expectedPath, "utf8"));
   const engine = await RIDGPTBrowserEngine.fromArrayBuffer(
@@ -30,6 +31,25 @@ async function main() {
     comparedLogits += actual.length;
   }
 
+  const wasmBytes = fs.readFileSync(wasmPath);
+  const wasmBuffer = wasmBytes.buffer.slice(wasmBytes.byteOffset, wasmBytes.byteOffset + wasmBytes.byteLength);
+  const wasm = await RIDGPTWasmEngine.fromArrayBuffer(
+    artifact.buffer.slice(artifact.byteOffset, artifact.byteOffset + artifact.byteLength),
+    wasmBuffer
+  );
+  let wasmComparedLogits = 0;
+  for (const fixture of expected.cases) {
+    const cpu = engine.forward(fixture.tokens).data;
+    const actual = wasm.forward(fixture.tokens).data;
+    assert.equal(actual.length, cpu.length);
+    for (let index = 0; index < actual.length; index += 1) {
+      const difference = Math.abs(actual[index] - cpu[index]);
+      assert.ok(difference <= 1e-8 * Math.max(1, Math.abs(cpu[index])),
+        "WASM logit mismatch at index " + index + ": " + actual[index] + " vs " + cpu[index]);
+    }
+    assert.deepEqual(wasm.generate(fixture.tokens, 3), engine.generate(fixture.tokens, 3));
+    wasmComparedLogits += actual.length;
+  }
   assert.equal(engine.decode(engine.encode("RID-GPT / മലയാളം / 日本語 / 😀")), "RID-GPT / മലയാളം / 日本語 / 😀");
 
   const corrupted = Buffer.from(artifact);
@@ -76,7 +96,7 @@ async function main() {
       /WebGPU is not available/
     );
   }
-  console.log("browser runtime parity passed for " + comparedLogits + " logits across " + expected.cases.length + " fixtures; corruption checks passed");
+  console.log("CPU/WASM parity passed for " + comparedLogits + "/" + wasmComparedLogits + " logits across " + expected.cases.length + " fixtures; generation and corruption checks passed");
 }
 
 main().catch((error) => {

@@ -1,7 +1,7 @@
 "use strict";
 
-const CACHE = "rid-gpt-shell-v1";
-const ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./runtime.js", "./webgpu.js"];
+const CACHE = "rid-gpt-shell-v2";
+const ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./runtime.js", "./webgpu.js", "./wasm.js", "./benchmark.js", "./generated/rid_gpt_kernels.wasm"];
 const ASSET_URLS = new Set(ASSETS.map((asset) => new URL(asset, self.location.href).href));
 
 self.addEventListener("install", (event) => {

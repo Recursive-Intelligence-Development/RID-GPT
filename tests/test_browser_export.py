@@ -17,8 +17,11 @@ from rid_gpt.generation import generate
 
 def test_browser_export_is_deterministic_and_matches_python_reference(tmp_path):
     node = shutil.which("node")
+    clang = shutil.which("clang")
     if node is None:
         pytest.skip("Node.js is required for browser runtime parity tests")
+    if clang is None:
+        pytest.skip("Clang with wasm32 target support is required for WASM parity tests")
 
     model = GPTLanguageModel(GPTConfig(
         vocab_size=256,
@@ -66,9 +69,22 @@ def test_browser_export_is_deterministic_and_matches_python_reference(tmp_path):
         })
     expected_path.write_text(json.dumps({"cases": cases}), encoding="utf-8")
 
+    wasm_dir = tmp_path / "wasm"
+    wasm_dir.mkdir()
+    wasm_path = wasm_dir / "rid_gpt_kernels.wasm"
+    kernel_source = Path(__file__).parents[1] / "wasm" / "kernels.c"
+    subprocess.run([
+        clang, "--target=wasm32", "-O3", "-nostdlib", str(kernel_source),
+        "-Wl,--no-entry", "-Wl,--export-memory", "-Wl,--allow-undefined",
+        "-Wl,--export=linear", "-Wl,--export=layer_norm",
+        "-Wl,--export=causal_attention", "-Wl,--initial-memory=16777216",
+        "-Wl,--max-memory=1073741824", "-o", str(wasm_path),
+    ], check=True, capture_output=True, text=True)
+    assert wasm_path.is_file() and wasm_path.stat().st_size > 0
+
     script = Path(__file__).with_name("browser_runtime_test.cjs")
     subprocess.run(
-        [node, str(script), str(artifact), str(expected_path)],
+        [node, str(script), str(artifact), str(expected_path), str(wasm_path)],
         check=True,
         capture_output=True,
         text=True,

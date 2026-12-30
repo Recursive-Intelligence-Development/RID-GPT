@@ -169,17 +169,51 @@
     }
   }
 
+  async function qualifyWasm(buffer, reference) {
+    if (!globalThis.RIDGPTWasm) {
+      return { engine: reference, note: "WASM runtime script unavailable; using JavaScript reference." };
+    }
+    try {
+      const accelerated = await RIDGPTWasm.RIDGPTWasmEngine.fromArrayBuffer(
+        buffer, "./generated/rid_gpt_kernels.wasm"
+      );
+      const fixtures = [[0], [72, 101, 108, 108], [255, 0, 195, 169, 10]];
+      for (const tokens of fixtures) {
+        const cpu = reference.forward(tokens).data;
+        const wasm = accelerated.forward(tokens).data;
+        if (cpu.length !== wasm.length) throw new Error("WASM logit shape mismatch");
+        for (let i = 0; i < cpu.length; i += 1) {
+          const tolerance = 1e-8 * Math.max(1, Math.abs(cpu[i]));
+          if (Math.abs(cpu[i] - wasm[i]) > tolerance) {
+            throw new Error("WASM numerical parity exceeded tolerance");
+          }
+        }
+        const cpuGenerated = reference.generate(tokens, 3);
+        const wasmGenerated = accelerated.generate(tokens, 3);
+        if (cpuGenerated.length !== wasmGenerated.length
+          || cpuGenerated.some((token, index) => token !== wasmGenerated[index])) {
+          throw new Error("WASM greedy-generation parity mismatch");
+        }
+      }
+      return { engine: accelerated, note: "WebAssembly initialized and passed CPU numerical and generation parity." };
+    } catch (error) {
+      return { engine: reference, note: "WebAssembly unavailable or failed parity; using JavaScript reference (" + error.message + ")." };
+    }
+  }
+
   async function initializeModel(buffer, label) {
     if (buffer.byteLength > MAX_ARTIFACT_BYTES) throw new Error("Model artifact exceeds the 516 MiB download limit.");
     if (engine && engine.runtime === "webgpu-f32-hybrid") engine.dispose();
     modelStatus.textContent = "Verifying model artifact and loading local runtime…";
     setStatus("", "Loading local model", label);
     const reference = await RIDGPTBrowserRuntime.RIDGPTBrowserEngine.fromArrayBuffer(buffer);
-    const selected = await qualifyWebGPU(buffer, reference);
-    engine = selected.engine;
+    const wasm = await qualifyWasm(buffer, reference);
+    const gpu = await qualifyWebGPU(buffer, reference);
+    engine = gpu.engine.runtime === "webgpu-f32-hybrid" ? gpu.engine : wasm.engine;
     mode = "local";
     history = [];
-    modelStatus.textContent = "Model verified. " + selected.note;
+    modelStatus.textContent = "Model verified. " + (engine.runtime === "webgpu-f32-hybrid"
+      ? gpu.note : wasm.note);
     setMode("local");
     return engine;
   }

@@ -83,8 +83,10 @@ def load_checkpoint(path):
 def save_training_checkpoint(model, optimizer, path, *, global_step, run_metadata):
     """Save model weights, Adam moments, optimizer hyperparameters and run identity."""
     from rid_v3.optim import Adam
-    if not isinstance(model, GPTLanguageModel) or not isinstance(optimizer, Adam):
+    if not isinstance(model, GPTLanguageModel) or type(optimizer) is not Adam:
         raise TypeError("resumable checkpoints require a GPTLanguageModel and RIDPy Adam optimizer")
+    if tuple(optimizer.parameters) != tuple(model.parameters()):
+        raise ValueError("optimizer must be bound to this model's parameters")
     if type(global_step) is not int or global_step < 0 or optimizer.step_count != global_step:
         raise ValueError("global_step must equal the optimizer's non-negative step_count")
     if not isinstance(run_metadata, dict):
@@ -153,7 +155,9 @@ def load_training_checkpoint(path):
             optimizer._first_moment[id(parameter)] = [float(v) for v in first]
             optimizer._second_moment[id(parameter)] = [float(v) for v in second]
         step = payload["global_step"]
-        if type(step) is not int or step < 0 or step != saved.get("step_count"):
+        if (type(step) is not int or step < 0
+                or type(saved.get("step_count")) is not int
+                or step != saved.get("step_count")):
             raise ValueError("checkpoint global step and optimizer step are inconsistent")
         optimizer._step = step
         metadata = payload.get("run_metadata", {})

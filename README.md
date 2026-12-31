@@ -1,5 +1,7 @@
 # RID-GPT
 
+See [CHANGELOG.md](CHANGELOG.md) for the 0.1.0 release-candidate scope and known limitations.
+
 RID-GPT is the first language-model implementation built with RIDPy. Its model, tokenizer, training, evaluation, and chat code are maintained in this repository, separately from the official RID framework repository.
 
 **Learn. Improve. Evolve.**

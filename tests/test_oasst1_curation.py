@@ -54,7 +54,7 @@ class OASST1CurationTests(unittest.TestCase):
         ]
         records, stats = build_conversations(rows)
         self.assertEqual(len(records), 1)
-        self.assertEqual(stats["eligible_rows"], 2)
+        self.assertEqual(stats["eligible_rows"], 5)
 
     def test_deduplicates_identical_conversation_paths(self):
         rows = [

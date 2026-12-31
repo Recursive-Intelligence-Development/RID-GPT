@@ -47,3 +47,15 @@ jobs:
       - name: Run tests
         working-directory: source
         run: python -m pytest
+
+      - name: Build wheel and verify installed command launchers
+        working-directory: source
+        run: |
+          python -m pip install --upgrade build
+          python -m build --wheel
+          python -m venv /tmp/rid-gpt-wheel-test
+          /tmp/rid-gpt-wheel-test/bin/python -m pip install dist/*.whl
+          /tmp/rid-gpt-wheel-test/bin/RIDGPT --help
+          /tmp/rid-gpt-wheel-test/bin/ridgpt --help
+          /tmp/rid-gpt-wheel-test/bin/rid-gpt --help
+          /tmp/rid-gpt-wheel-test/bin/python -m rid_gpt --help

@@ -7,7 +7,7 @@
       if (!code) return;
 
       const commands = code.textContent.trim();
-      const originalLabel = "Copy";
+      const originalLabel = button.textContent;
       try {
         if (!navigator.clipboard?.writeText) {
           throw new Error("Clipboard API unavailable");

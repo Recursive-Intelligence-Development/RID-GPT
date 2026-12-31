@@ -93,7 +93,7 @@ For development and tests:
 python -m pip install -e ".[dev]"
 ```
 
-The Linux and Windows release installers are published as GitHub Release assets. Until the first release exists, their `releases/latest/download` URLs are intentionally not live.
+The Linux and Windows release installers are published as GitHub Release assets. Each installer verifies the downloaded source archive against the release's `SHA256SUMS` before installing. Until the first release exists, their `releases/latest/download` URLs are intentionally not live.
 
 ## Verification
 

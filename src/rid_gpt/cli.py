@@ -211,9 +211,9 @@ def chat_main():
         max_new_tokens=args.max_new_tokens, temperature=args.temperature,
         top_k=args.top_k,
     )
-    if not provider.api_key and model is None:
+    if not getattr(provider, "api_key", None) and model is None:
         print("RID-GPT is ready. Web search needs TAVILY_API_KEY; local generation needs --checkpoint.")
-    elif not provider.api_key:
+    elif not getattr(provider, "api_key", None):
         print("RID-GPT local checkpoint mode. Web search is disabled until TAVILY_API_KEY is configured.")
     else:
         mode = "trained RID-GPT model + web evidence" if model else "Tavily web-answer bootstrap"

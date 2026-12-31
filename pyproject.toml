@@ -21,11 +21,6 @@ rid-gpt-generate = "rid_gpt.cli:generate_main"
 rid-gpt-chat = "rid_gpt.cli:chat_main"
 rid-gpt-evaluate = "rid_gpt.cli:evaluate_main"
 rid-gpt-compare = "rid_gpt.cli:compare_main"
- = "rid_gpt.cli:train_main"
-rid-gpt-generate = "rid_gpt.cli:generate_main"
-rid-gpt-chat = "rid_gpt.cli:chat_main"
-rid-gpt-evaluate = "rid_gpt.cli:evaluate_main"
-rid-gpt-compare = "rid_gpt.cli:compare_main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}

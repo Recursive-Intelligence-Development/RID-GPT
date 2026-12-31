@@ -106,6 +106,15 @@ jobs:
         run: |
           WHEEL="$(find dist -name '*.whl' -print -quit)"
           test -n "$WHEEL"
+          mkdir -p "$HOME/.local/bin"
+          printf 'user-owned-command\\n' > "$HOME/.local/bin/RIDGPT"
+          if RIDGPT_PACKAGE_SPEC="$PWD/$WHEEL" sh ./install.sh > collision.log 2>&1; then
+            echo "Installer unexpectedly replaced an existing user command."
+            exit 1
+          fi
+          grep -F "refusing to replace existing path" collision.log
+          grep -Fx "user-owned-command" "$HOME/.local/bin/RIDGPT"
+          rm "$HOME/.local/bin/RIDGPT"
           RIDGPT_PACKAGE_SPEC="$PWD/$WHEEL" sh ./install.sh
           "$HOME/.local/bin/RIDGPT" --help
           "$HOME/.local/bin/ridgpt" --help

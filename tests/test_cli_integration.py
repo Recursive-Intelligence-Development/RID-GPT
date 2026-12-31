@@ -119,3 +119,22 @@ def test_cli_train_resume_recovers_metrics_and_runs_generate_evaluate(tmp_path, 
         "--prompt", "RID", "--tokens", "4",
     ])
     assert "RID" in capsys.readouterr().out
+
+
+
+def test_cli_writes_step_zero_recovery_checkpoint_before_training(tmp_path, monkeypatch):
+    corpus = tmp_path / "corpus.txt"
+    corpus.write_text("Recovery is important. " * 30, encoding="utf-8")
+    checkpoint = tmp_path / "recover.json"
+    run_dir = tmp_path / "run"
+
+    def interrupt_before_first_update(*args, **kwargs):
+        model, optimizer, step, metadata = load_training_checkpoint(checkpoint)
+        assert step == 0
+        assert optimizer.step_count == 0
+        raise KeyboardInterrupt()
+
+    monkeypatch.setattr(cli, "train", interrupt_before_first_update)
+    with pytest.raises(KeyboardInterrupt):
+        cli.train_main(_train_args(corpus, checkpoint, run_dir))
+    assert checkpoint.is_file()

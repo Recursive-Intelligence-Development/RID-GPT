@@ -1,6 +1,8 @@
 name: RID-GPT macOS Installer Qualification
 
 on:
+  push:
+    branches: ["feat/cli-first-rid-gpt"]
   workflow_dispatch:
 
 permissions:

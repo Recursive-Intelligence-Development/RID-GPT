@@ -238,13 +238,16 @@ def chat_main():
             chatbot.history.clear()
             print("Conversation history cleared.")
             continue
-        use_web = command.startswith("/search")
+        use_web = command == "/search" or command.startswith("/search ")
         if use_web:
             if command == "/search" or not entered[len("/search"):].strip():
                 print("Usage: /search <query>")
                 continue
             question = entered[len("/search"):].strip()
         else:
+            if command.startswith("/"):
+                print("Unknown command. Use /help to see available commands.")
+                continue
             question = entered
         if not question:
             continue

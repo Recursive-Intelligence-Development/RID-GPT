@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#080b12">
-  <meta name="description" content="RID-GPT — an evolving language-model implementation built with RIDPy.">
-  <title>RID-GPT — Model interface</title>
+  <meta name="description" content="RID-GPT is a CLI-first language-model implementation built with RIDPy. Install it, run RIDGPT, and build intelligence through measured progress.">
+  <title>RID-GPT — Learn. Improve. Evolve.</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -13,138 +13,79 @@
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-  <div class="app-shell">
-    <aside class="sidebar" aria-label="RID-GPT navigation">
-      <a class="brand" href="./" aria-label="RID-GPT home">
-        <img class="brand-logo" src="./rid-gpt-logo.svg" alt="" width="42" height="42">
-        <span class="brand-name">RID<span>-GPT</span></span>
-      </a>
-      <div class="project-index"><span>MODEL SYSTEM</span><strong>01 <i>/</i> LANGUAGE</strong></div>
-      <button class="new-chat" id="new-chat" type="button"><span aria-hidden="true">＋</span> New session</button>
-      <div class="sidebar-rule"></div>
-      <div class="sidebar-section">
-        <span class="section-label">FOUNDATION</span>
-        <a class="foundation-link" href="https://github.com/Recursive-Intelligence-Development/Recursive-Intelligence-Development" target="_blank" rel="noreferrer">
-          <span class="foundation-mark">R</span><span><strong>RIDPy</strong><small>Model development framework</small></span><span class="external-mark" aria-hidden="true">↗</span>
-        </a>
+  <header class="site-header">
+    <a class="brand" href="./" aria-label="RID-GPT home">
+      <img src="./rid-gpt-logo.svg" alt="" width="48" height="48">
+      <span>RID<span class="brand-light">-GPT</span></span>
+    </a>
+    <nav aria-label="Main navigation">
+      <a href="#install">Installation</a>
+      <a href="https://github.com/Recursive-Intelligence-Development/RID-GPT" target="_blank" rel="noreferrer">GitHub ↗</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">RECURSIVE INTELLIGENCE DEVELOPMENT / 001</p>
+        <div class="hero-brand">
+          <img src="./rid-gpt-logo.svg" alt="RID-GPT robot mascot" width="112" height="112">
+          <div><p class="motto">LEARN. IMPROVE. EVOLVE.</p><span class="product-type">A CLI-FIRST LANGUAGE MODEL</span></div>
+        </div>
+        <h1>Intelligence is <em>built,</em><br>not declared.</h1>
+        <p class="lead">RID-GPT is a language-model implementation built with RIDPy. Install it, launch it from your terminal, and measure what the model can actually do.</p>
+        <div class="hero-actions">
+          <a class="primary-link" href="#install">Get started <span>↓</span></a>
+          <a class="secondary-link" href="https://github.com/Recursive-Intelligence-Development/RID-GPT" target="_blank" rel="noreferrer">View source ↗</a>
+        </div>
       </div>
-      <div class="sidebar-bottom">
-        <span class="status-indicator" id="status-indicator" aria-hidden="true"></span>
-        <div class="status-copy" role="status" aria-live="polite" aria-atomic="true">
-          <strong id="status-label">API not configured</strong>
-          <span id="status-detail">Connect an inference server</span>
+      <aside class="terminal-card" aria-label="RID-GPT terminal launch preview">
+        <div class="terminal-top"><span class="terminal-dots"><i></i><i></i><i></i></span><span>YOUR TERMINAL</span></div>
+        <div class="terminal-body">
+          <p><span class="prompt">$</span> RIDGPT</p>
+          <p class="terminal-muted">RID-GPT · interactive session</p>
+          <p class="terminal-muted">Type /help to see available commands.</p>
+          <p class="terminal-cursor"><span class="prompt">$</span> <b></b></p>
         </div>
-        <button class="icon-button" id="settings-toggle" type="button" aria-label="Connection settings" aria-controls="settings-panel" aria-expanded="false" title="Connection settings">⚙</button>
+        <div class="terminal-foot"><span class="live-dot"></span> RUNS LOCALLY ON YOUR MACHINE</div>
+      </aside>
+      <div class="hero-index" aria-hidden="true">RID / 001</div>
+    </section>
+
+    <section class="install-section" id="install" aria-labelledby="install-title">
+      <div class="section-heading">
+        <div><p class="eyebrow">INSTALLATION / CLI</p><h2 id="install-title">One command to get started.</h2></div>
+        <span class="release-state">FIRST RELEASE PENDING</span>
       </div>
-      <div class="sidebar-footnote">LEARN / IMPROVE / EVOLVE</div>
-    </aside>
-
-    <main class="main-panel">
-      <header class="mobile-header">
-        <a class="brand" href="./"><img class="brand-logo" src="./rid-gpt-logo.svg" alt="" width="42" height="42"><span class="brand-name">RID<span>-GPT</span></span></a>
-        <div class="mobile-actions">
-          <button class="mobile-new-chat" id="mobile-new-chat" type="button">＋ <span>New session</span></button>
-          <button class="icon-button" id="mobile-settings" type="button" aria-label="Connection settings" aria-controls="settings-panel" aria-expanded="false">⚙</button>
-        </div>
-      </header>
-
-      <form class="settings-panel hidden" id="settings-panel" aria-labelledby="settings-title">
-        <div class="settings-heading">
-          <div><span class="eyebrow">SYSTEM / CONNECTION</span><h2 id="settings-title">Connect inference</h2></div>
-          <button class="icon-button close-settings" id="settings-close" type="button" aria-label="Close settings">×</button>
-        </div>
-        <label for="api-url">RID-GPT API base URL</label>
-        <div class="settings-controls">
-          <input id="api-url" type="url" inputmode="url" autocomplete="url" placeholder="https://your-rid-gpt-api.example.com">
-          <button class="primary-button" id="save-api" type="submit">Save endpoint</button>
-        </div>
-        <p class="settings-help">GitHub Pages serves this interface. Model inference runs separately on your RID-GPT API server. HTTPS is required, except for localhost development.</p>
-        <p class="settings-error" id="settings-error" role="alert"></p>
-      </form>
-
-      <section class="conversation" aria-label="RID-GPT conversation">
-        <div class="welcome" id="welcome">
-          <div class="hero-topline"><span>RID-GPT / 001</span><span>LANGUAGE MODEL INTERFACE</span></div>
-          <div class="hero-layout">
-            <div class="hero-copy">
-              <div class="hero-brand-lockup"><img src="./rid-gpt-logo.svg" alt="RID-GPT robot mascot" width="104" height="104"><div><p class="eyebrow">RID-GPT / MODEL INTERFACE</p><span class="hero-brand-motto">LEARN. IMPROVE. EVOLVE.</span></div></div>
-              <p class="eyebrow hero-kicker">AN IMPLEMENTATION IN PROGRESS</p>
-              <h1>Intelligence is<br><em>built,</em> not declared.</h1>
-              <p class="welcome-copy">RID-GPT is a language-model implementation built with RIDPy. This interface connects to the model you run—not a hidden hosted substitute.</p>
-              <div class="hero-actions">
-                <span class="availability"><i aria-hidden="true"></i> INFERENCE ENDPOINT REQUIRED</span>
-              </div>
-            </div>
-            <aside class="hero-aside" aria-label="Project details">
-              <span class="aside-index">PROJECT NOTE / 01</span>
-              <p>One model. An evolving implementation. Measured by what it can actually do.</p>
-              <div class="aside-rule"></div>
-              <dl>
-                <div><dt>FRAMEWORK</dt><dd>RIDPy</dd></div>
-                <div><dt>INTERFACE</dt><dd>RID-GPT Web</dd></div>
-                <div><dt>STATUS</dt><dd>In development</dd></div>
-              </dl>
-            </aside>
-          </div>
-          <section class="install-section" aria-labelledby="install-title">
-            <div class="install-heading">
-              <div><span class="eyebrow">GET THE CLI</span><h2 id="install-title">Run RID-GPT locally.</h2></div>
-              <span class="install-status">RELEASE PENDING</span>
-            </div>
-            <p class="install-intro">RID-GPT is also available as a terminal-first application. Once its first approved release is published, install it on Linux or macOS with the installer below, then launch it using <code>RIDGPT</code>.</p>
-            <div class="install-platforms">
-              <div class="install-platform">
-                <div class="install-platform-title"><strong>Linux / macOS</strong><span>Shell</span></div>
-                <pre><code>curl -fsSLO https://github.com/Recursive-Intelligence-Development/RID-GPT/releases/latest/download/install.sh
+      <p class="section-intro">When the first approved release is published, use the installer for your platform. Review the script before running it, then launch RID-GPT with <code>RIDGPT</code>.</p>
+      <div class="install-grid">
+        <article class="install-card">
+          <div class="card-heading"><h3>Linux</h3><span>Shell</span></div>
+          <pre><code>curl -fsSLO https://github.com/Recursive-Intelligence-Development/RID-GPT/releases/latest/download/install.sh
 less install.sh
 sh install.sh
 
 RIDGPT</code></pre>
-              </div>
-              <div class="install-platform">
-                <div class="install-platform-title"><strong>Windows</strong><span>PowerShell</span></div>
-                <pre><code>Invoke-WebRequest -Uri "https://github.com/Recursive-Intelligence-Development/RID-GPT/releases/latest/download/install.ps1" -OutFile "install.ps1"
+        </article>
+        <article class="install-card">
+          <div class="card-heading"><h3>Windows</h3><span>PowerShell</span></div>
+          <pre><code>Invoke-WebRequest -Uri "https://github.com/Recursive-Intelligence-Development/RID-GPT/releases/latest/download/install.ps1" -OutFile "install.ps1"
 Get-Content .\install.ps1
 .\install.ps1
 
 RIDGPT</code></pre>
-              </div>
-            </div>
-            <p class="install-notice"><strong>Not downloadable yet.</strong> These release URLs become active after the first approved RID-GPT release. The installers require Python 3.10–3.14 and create an isolated environment.</p>
-            <div class="install-first-run">
-              <span class="eyebrow">FIRST RUN</span>
-              <p>No pretrained weights are bundled. Train a local checkpoint before using model generation. Web-backed chat currently requires a <code>TAVILY_API_KEY</code>; without it, setup and help commands remain available, but web answers cannot be fetched.</p>
-            </div>
-          </section>
-          <div class="explore-heading"><div><span class="eyebrow">START A SESSION</span><h2>Choose a direction.</h2></div><span class="explore-count">01 — 03</span></div>
-          <div class="prompt-grid" aria-label="Suggested prompts">
-            <button class="prompt-card" type="button" data-prompt="Explain how transformer language models work, step by step.">
-              <span class="prompt-number">01</span><span class="prompt-content"><strong>Understand a model</strong><small>Explore transformer architecture</small></span><span class="prompt-arrow" aria-hidden="true">↗</span>
-            </button>
-            <button class="prompt-card" type="button" data-prompt="Teach me a useful Python concept with a clear example.">
-              <span class="prompt-number">02</span><span class="prompt-content"><strong>Work through code</strong><small>Learn a Python concept</small></span><span class="prompt-arrow" aria-hidden="true">↗</span>
-            </button>
-            <button class="prompt-card" type="button" data-prompt="Help me break down a difficult technical idea into clear steps.">
-              <span class="prompt-number">03</span><span class="prompt-content"><strong>Unpack an idea</strong><small>Turn complexity into steps</small></span><span class="prompt-arrow" aria-hidden="true">↗</span>
-            </button>
-          </div>
-          <p class="welcome-footnote">Prompts are starting points. Responses depend on the checkpoint loaded by your connected API.</p>
-        </div>
-        <div class="messages hidden" id="messages" aria-live="polite" aria-relevant="additions text"></div>
-      </section>
+        </article>
+      </div>
+      <p class="release-note"><strong>Release not published yet.</strong> These download URLs will work after the first approved RID-GPT release. The installer supports Python 3.10–3.14 and creates an isolated environment.</p>
+    </section>
 
-      <section class="composer-wrap" aria-label="Message composer">
-        <form class="composer" id="chat-form">
-          <textarea id="message" rows="1" maxlength="2000" placeholder="Write a message…" aria-label="Message RID-GPT"></textarea>
-          <div class="composer-footer">
-            <span class="composer-hint">ENTER TO SEND <i>·</i> SHIFT + ENTER FOR NEW LINE</span>
-            <button class="send-button" id="send" type="submit" aria-label="Send message" title="Send message"><span aria-hidden="true">↑</span></button>
-          </div>
-        </form>
-        <p class="disclaimer">RID-GPT is under development. Verify important information.</p>
-      </section>
-    </main>
-  </div>
-  <script src="./app.js"></script>
+    <section class="details-grid" aria-label="Project details">
+      <article class="detail-card"><p class="eyebrow">01 / FOUNDATION</p><h2>Built with RIDPy.</h2><p>RID-GPT uses RIDPy as its model-development foundation. The RID-GPT implementation and its release tooling remain in this repository.</p></article>
+      <article class="detail-card"><p class="eyebrow">02 / FIRST RUN</p><h2>Start with honest limits.</h2><p>No pretrained weights are bundled. Train a local checkpoint before using local model generation. Web-backed chat currently requires a <code>TAVILY_API_KEY</code>.</p></article>
+      <article class="detail-card"><p class="eyebrow">03 / DEVELOPMENT</p><h2>Progress you can verify.</h2><p>RID-GPT is under active development. Training, evaluation and capability claims should be judged by reproducible results—not by a polished interface.</p></article>
+    </section>
+  </main>
+
+  <footer><a class="footer-brand" href="./">RID-GPT</a><span>LEARN. IMPROVE. EVOLVE.</span><a href="https://github.com/Recursive-Intelligence-Development/RID-GPT" target="_blank" rel="noreferrer">SOURCE ↗</a></footer>
 </body>
 </html>

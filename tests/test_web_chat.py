@@ -141,6 +141,7 @@ def test_chat_cli_runs_interactive_web_chat(monkeypatch, capsys):
     class FakeChatbot:
         def __init__(self, provider, **kwargs):
             self.provider = provider
+            self.history = [("old", "turn")]
 
         def ask(self, question):
             assert question == "What is RID?"
@@ -155,7 +156,7 @@ def test_chat_cli_runs_interactive_web_chat(monkeypatch, capsys):
                 model_generated=False,
             )
 
-    inputs = iter(["What is RID?", "/exit"])
+    inputs = iter(["/help", "/clear", "What is RID?", "/exit"])
     monkeypatch.setattr("rid_gpt.chat.RIDChatbot", FakeChatbot)
     monkeypatch.setattr("rid_gpt.web_search.TavilySearchProvider", lambda: object())
     monkeypatch.setattr("builtins.input", lambda prompt="": next(inputs))
@@ -166,6 +167,8 @@ def test_chat_cli_runs_interactive_web_chat(monkeypatch, capsys):
     assert "RID is an AI development framework. [1]" in output
     assert "https://example.org/rid" in output
     assert "Goodbye." in output
+    assert "Commands: /help" in output
+    assert "Conversation history cleared." in output
 
 
 
@@ -200,3 +203,28 @@ def test_chatbot_carries_context_into_follow_up_web_search():
     chatbot.ask("What about its training tools?")
     assert "What is RIDPy?" in queries[1]
     assert "What about its training tools?" in queries[1]
+
+
+
+def test_local_checkpoint_chat_works_without_web_api_key(monkeypatch):
+    monkeypatch.delenv("TAVILY_API_KEY", raising=False)
+    model = GPTLanguageModel(GPTConfig(
+        context_length=64,
+        model_dim=8,
+        heads=2,
+        layers=1,
+        feedforward_dim=16,
+        memory_limit_bytes=32 * 1024 * 1024,
+    ))
+
+    def fake_generate(model, prompt_ids, max_new_tokens, **kwargs):
+        from rid_gpt.tokenizer import ByteTokenizer
+        return list(prompt_ids) + ByteTokenizer().encode("A local RID-GPT response.")
+
+    monkeypatch.setattr("rid_gpt.chat.generate", fake_generate)
+    chatbot = RIDChatbot(TavilySearchProvider(), model=model)
+    response = chatbot.ask("Hello")
+    assert response.answer == "A local RID-GPT response."
+    assert response.model_generated is True
+    assert response.answer_source == "rid-gpt-local"
+    assert response.sources == ()

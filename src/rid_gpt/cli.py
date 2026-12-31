@@ -63,8 +63,14 @@ def train_main(argv=None):
         model, optimizer, start_step, saved_metadata = load_training_checkpoint(args.checkpoint)
         if model.config.to_dict() != config.to_dict():
             parser.error("resume model configuration differs from checkpoint")
-        if saved_metadata.get("hyperparameters") != hyperparameters or saved_metadata.get("seed") != args.seed:
-            parser.error("resume hyperparameters or seed differ from checkpoint")
+        if (
+            saved_metadata.get("hyperparameters") != hyperparameters
+            or saved_metadata.get("seed") != args.seed
+            or saved_metadata.get("corpus_sha256") != hashlib.sha256(corpus_bytes).hexdigest()
+            or saved_metadata.get("training_bytes") != len(tokenizer.encode(training_text))
+            or saved_metadata.get("validation_bytes") != len(tokenizer.encode(validation_text))
+        ):
+            parser.error("resume corpus identity, split, hyperparameters or seed differ from checkpoint")
     else:
         model = GPTLanguageModel(config)
         from rid_v3.optim import Adam
@@ -82,6 +88,8 @@ def train_main(argv=None):
         run_dir, corpus_bytes=corpus_bytes, config=config.to_dict(),
         hyperparameters=hyperparameters, seed=args.seed, resume=args.resume,
     )
+    if args.resume:
+        run.reconcile_metrics(start_step)
 
     def checkpoint_callback(current_model, current_optimizer, step):
         if step % args.checkpoint_every == 0:

@@ -48,7 +48,7 @@ export RID_GPT_ALLOWED_ORIGINS="https://YOUR-ACCOUNT.github.io"
 uvicorn server.rid_gpt_api:app --host 0.0.0.0 --port 8000
 ```
 
-The API exposes `GET /health` and `POST /api/chat`. The browser sends recent conversation turns with each request; the API does not persist conversation history. Use HTTPS, restrict CORS to the actual website origin, and apply request limits at the hosting layer.
+The API exposes `GET /health` and `POST /api/chat`. The browser sends recent conversation turns with each request; the API does not persist conversation history. CORS is deny-by-default until `RID_GPT_ALLOWED_ORIGINS` is explicitly configured. The API does not include authentication or rate limiting: keep it on localhost/private networking, or put it behind an authenticated reverse proxy with quotas before any public exposure. Use HTTPS and restrict CORS to the exact website origin.
 
 ## Model capability
 

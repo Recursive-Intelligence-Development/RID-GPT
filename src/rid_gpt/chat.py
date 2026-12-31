@@ -69,28 +69,20 @@ class RIDChatbot:
         self.tokenizer = ByteTokenizer()
         self.history: list[tuple[str, str]] = []
 
-    def ask(self, question: str) -> ChatResponse:
+    def ask(self, question: str, *, use_web: bool = False) -> ChatResponse:
         if not isinstance(question, str) or not question.strip():
             raise ValueError("question must be a non-empty string")
+        if type(use_web) is not bool:
+            raise TypeError("use_web must be a boolean")
         question = question.strip()
         if len(question) > 400:
             raise ValueError("question must be at most 400 characters")
-        search_query = question
-        if self.history:
-            context = " | ".join(
-                f"Q: {past_question[:80]} A: {past_answer[:120]}"
-                for past_question, past_answer in self.history[-2:]
-            )
-            prefix = "Context: "
-            suffix = f"\nQuestion: {question}"
-            context_budget = 400 - len(prefix) - len(suffix)
-            if context_budget > 0:
-                search_query = prefix + context[-context_budget:] + suffix
-        if not self.provider.api_key:
+
+        if not use_web:
             if self.model is None:
                 raise WebSearchConfigurationError(
-                    "No web-search key or local checkpoint is configured. Set TAVILY_API_KEY "
-                    "for web-backed chat, or pass --checkpoint to use local RID-GPT generation."
+                    "No local checkpoint is loaded. Train/load a checkpoint, or explicitly "
+                    "request internet access with /search <query>."
                 )
             local_prompt = self._build_local_prompt(question, self.history[-6:])
             prompt_ids = self.tokenizer.encode(local_prompt)[-self.model.config.context_length:]
@@ -105,12 +97,26 @@ class RIDChatbot:
             self._remember(question, answer)
             return ChatResponse(question, answer, (), True, "rid-gpt-local")
 
-        try:
-            provider_answer, raw_results = self.provider.search_with_answer(
-                search_query, max_results=self.max_results,
+        if not self.provider.api_key:
+            raise WebSearchConfigurationError(
+                "TAVILY_API_KEY is not configured. Set it before using /search."
             )
-        except WebSearchError:
-            raise
+
+        search_query = question
+        if self.history:
+            context = " | ".join(
+                f"Q: {past_question[:80]} A: {past_answer[:120]}"
+                for past_question, past_answer in self.history[-2:]
+            )
+            prefix = "Context: "
+            suffix = f"\nQuestion: {question}"
+            context_budget = 400 - len(prefix) - len(suffix)
+            if context_budget > 0:
+                search_query = prefix + context[-context_budget:] + suffix
+
+        provider_answer, raw_results = self.provider.search_with_answer(
+            search_query, max_results=self.max_results,
+        )
         sources = tuple(
             ChatSource(
                 title=item.title,

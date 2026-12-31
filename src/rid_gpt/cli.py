@@ -183,12 +183,12 @@ def train_main(argv=None):
 
     def metrics_callback(step, **metrics):
         run.log(
-            step, checkpoint_written=(step % args.checkpoint_every == 0),
+            step, checkpoint_written=(step % args.checkpoint_every == 0 or step == start_step + args.steps),
             **metrics,
         )
 
     def checkpoint_callback(current_model, current_optimizer, step):
-        if step % args.checkpoint_every == 0:
+        if step % args.checkpoint_every == 0 or step == start_step + args.steps:
             save_training_checkpoint(
                 current_model, current_optimizer, args.checkpoint,
                 global_step=step, run_metadata=metadata,

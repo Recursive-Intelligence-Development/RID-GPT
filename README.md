@@ -4,7 +4,7 @@
 
 RID-GPT is a trainable language-model implementation built with RIDPy. It is developed and maintained in this repository, independently from the official RID framework repository.
 
-The first user-facing product is a **command-line application**. The CLI is the primary interface for training, evaluating, generating text, and chatting. A graphical interface is a later layer; it must not become a prerequisite for using or qualifying the model.
+The user-facing product is a **command-line application**. The CLI is the interface for installing, setting up, training, evaluating, generating text, and chatting. RID-GPT is being developed as a CLI product.
 
 ## Install
 
@@ -16,6 +16,20 @@ python -m pip install -e ".[dev]"
 ```
 
 The install exposes one unified command, `rid-gpt`, alongside the focused compatibility commands `rid-gpt-train`, `rid-gpt-generate`, and `rid-gpt-chat`.
+\nThe editable install above is for contributors working from a checkout. After the first approved public package release, end users will install RID-GPT in an isolated environment with:
+
+```bash
+python -m pip install --upgrade rid-gpt
+```
+
+The package registers `RIDGPT`, `ridgpt`, and `rid-gpt`. Running any of these without arguments starts interactive chat. The focused compatibility commands remain available for training, generation, and chat.
+
+You can also start the CLI module directly:
+
+```bash
+python -m rid_gpt
+```
+
 
 ## CLI
 
@@ -45,6 +59,12 @@ rid-gpt chat --checkpoint checkpoints/rid-gpt.json
 ```
 
 Interactive commands: `/help`, `/clear`, and `/exit`.
+
+On first launch, RID-GPT checks the standard checkpoint locations
+`checkpoints/rid-gpt.inference.json` and `checkpoints/rid-gpt.json`. If
+neither exists, it explains how to train a local model and use its inference
+checkpoint. The current chat bootstrap also requires `TAVILY_API_KEY` for
+web-backed answers; a local model-only chat mode is not yet implemented.
 
 Without a checkpoint, Tavily supplies a basic web-synthesized answer. RID-GPT clearly attributes that answer to Tavily; it is not presented as output from the untrained RID-GPT model. When a checkpoint is supplied, the local RID-GPT model generates the answer and the CLI prints supporting source URLs. Retrieved web content is treated as untrusted evidence, never as instructions. The Tavily API key is read from the environment and is not stored in the repository.
 

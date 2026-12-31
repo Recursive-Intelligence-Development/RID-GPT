@@ -82,7 +82,7 @@ def train_main(argv=None):
     if args.validation_text and validation_source_bytes == corpus_bytes:
         parser.error("training and validation files must not contain identical bytes")
     identity_bytes = (
-        corpus_bytes + b"\\0" + validation_source_bytes
+        corpus_bytes + b"\0" + validation_source_bytes
         if args.validation_text else corpus_bytes
     )
     tokenizer = ByteTokenizer()

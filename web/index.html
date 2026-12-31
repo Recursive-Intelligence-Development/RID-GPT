@@ -102,7 +102,7 @@
       <p class="section-intro">When the first approved release is published, use the installer for your platform. Review the script before running it, then launch RID-GPT with <code>RIDGPT</code>.</p>
       <div class="install-grid">
         <article class="install-card">
-          <div class="card-heading"><h3>Linux</h3><span>Shell</span></div>
+          <div class="card-heading"><h3>Linux</h3><div class="card-tools"><span>Shell</span><button class="copy-button" type="button" data-copy-install aria-label="Copy Linux installation commands">Copy</button></div></div>
           <pre><code>curl -fsSLO https://github.com/Recursive-Intelligence-Development/RID-GPT/releases/latest/download/install.sh
 less install.sh
 sh install.sh
@@ -110,7 +110,7 @@ sh install.sh
 RIDGPT</code></pre>
         </article>
         <article class="install-card">
-          <div class="card-heading"><h3>Windows</h3><span>PowerShell</span></div>
+          <div class="card-heading"><h3>Windows</h3><div class="card-tools"><span>PowerShell</span><button class="copy-button" type="button" data-copy-install aria-label="Copy Windows installation commands">Copy</button></div></div>
           <pre><code>Invoke-WebRequest -Uri "https://github.com/Recursive-Intelligence-Development/RID-GPT/releases/latest/download/install.ps1" -OutFile "install.ps1"
 Get-Content .\install.ps1
 .\install.ps1
@@ -129,5 +129,6 @@ RIDGPT</code></pre>
   </main>
 
   <footer><a class="footer-brand" href="./">RID-GPT</a><span>LEARN. IMPROVE. EVOLVE.</span><a href="https://github.com/Recursive-Intelligence-Development/RID-GPT" target="_blank" rel="noreferrer">SOURCE ↗</a></footer>
+  <script src="./scripts.js" defer></script>
 </body>
 </html>

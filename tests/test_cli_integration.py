@@ -100,6 +100,8 @@ def test_cli_train_resume_recovers_metrics_and_runs_generate_evaluate(tmp_path, 
     cli.main(["train", *_train_args(corpus, checkpoint, run_dir, "--resume", "--steps", "1")])
     records = [json.loads(line) for line in (run_dir / "metrics.jsonl").read_text().splitlines()]
     assert [record["step"] for record in records] == [1, 2, 3]
+    assert all(isinstance(record["train_loss"], float) for record in records)
+    assert all("validation_loss" in record for record in records)
     manifest = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
     assert manifest["summary"]["global_step"] == 3
 

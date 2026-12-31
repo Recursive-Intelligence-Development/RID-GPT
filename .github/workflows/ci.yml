@@ -117,7 +117,7 @@ jobs:
         env:
           RID_GPT_RELEASE_BASE_URL: http://127.0.0.1:8766
         run: |
-          $server = Start-Process -FilePath python -ArgumentList @("-m", "http.server", "8766", "--directory", "$PWD/source/dist") -PassThru -WindowStyle Hidden
+          $server = Start-Process -FilePath python -ArgumentList @("-m", "http.server", "8766", "--directory", "$PWD/dist") -PassThru -WindowStyle Hidden
           try {
             $ready = $false
             for ($attempt = 0; $attempt -lt 30; $attempt++) {
@@ -130,7 +130,7 @@ jobs:
             if (-not $ready) { throw "Local package server did not become ready." }
             $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP "rid-gpt-clean-localappdata"
             New-Item -ItemType Directory -Force -Path $env:LOCALAPPDATA | Out-Null
-            & "$PWD/source/scripts/install.ps1"
+            & "$PWD/scripts/install.ps1"
             if ($LASTEXITCODE -ne 0) { throw "Windows installer failed." }
             $env:Path = "$env:LOCALAPPDATA\RID-GPT\bin;$env:Path"
             & RIDGPT --help

@@ -1,0 +1,62 @@
+name: RID-GPT Release Artifact Qualification
+
+on:
+  push:
+    branches: ["feat/cli-first-rid-gpt"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download source archive
+        env:
+          SOURCE_REF: ${{ github.sha }}
+        run: |
+          curl --fail --location --silent --show-error \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${SOURCE_REF}" \
+            --output source.tar.gz
+          mkdir source
+          tar -xzf source.tar.gz --strip-components=1 -C source
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Build wheel and source distribution
+        working-directory: source
+        run: |
+          python -m pip install --upgrade build twine
+          python -m build
+          python -m twine check dist/*
+
+      - name: Verify clean wheel installation
+        working-directory: source
+        run: |
+          python -m venv /tmp/rid-gpt-release-test
+          /tmp/rid-gpt-release-test/bin/python -m pip install dist/*.whl
+          /tmp/rid-gpt-release-test/bin/RIDGPT --help
+          /tmp/rid-gpt-release-test/bin/ridgpt --help
+          /tmp/rid-gpt-release-test/bin/rid-gpt --help
+          /tmp/rid-gpt-release-test/bin/python -m rid_gpt --help
+
+      - name: Assemble installer bundle and checksums
+        working-directory: source
+        run: |
+          mkdir -p release-artifacts
+          cp dist/*.whl dist/*.tar.gz release-artifacts/
+          cp install.sh install.ps1 release-artifacts/
+          cd release-artifacts
+          sha256sum * > SHA256SUMS
+          sha256sum --check SHA256SUMS
+
+      - name: Upload verified release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: rid-gpt-release-artifacts-${{ github.sha }}
+          path: source/release-artifacts/*
+          if-no-files-found: error
+          retention-days: 30

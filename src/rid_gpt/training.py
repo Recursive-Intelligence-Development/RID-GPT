@@ -52,7 +52,7 @@ def sample_batch_masked(token_ids, target_mask, batch_size, context_length, *, s
 def train(model: GPTLanguageModel, text: str, *, steps=100, batch_size=4,
           learning_rate=0.001, seed=0, log_every=10, validation_text=None,
           evaluation_batches=4, optimizer=None, start_step=0, checkpoint_callback=None,
-          target_mask=None, validation_target_mask=None):
+          target_mask=None, validation_target_mask=None, metrics_callback=None):
     if not isinstance(model, GPTLanguageModel):
         raise TypeError("model must be a GPTLanguageModel")
     if not isinstance(text, str):
@@ -71,6 +71,8 @@ def train(model: GPTLanguageModel, text: str, *, steps=100, batch_size=4,
         raise ValueError("evaluation_batches must be a positive integer")
     if checkpoint_callback is not None and not callable(checkpoint_callback):
         raise TypeError("checkpoint_callback must be callable or None")
+    if metrics_callback is not None and not callable(metrics_callback):
+        raise TypeError("metrics_callback must be callable or None")
     tokenizer = ByteTokenizer()
     model.train(True)
     corpus = tokenizer.encode(text)
@@ -116,6 +118,7 @@ def train(model: GPTLanguageModel, text: str, *, steps=100, batch_size=4,
         value = float(loss.to_flat_list()[0])
         history.append(value)
         completed = global_step + 1
+        validation_loss = None
         if completed == 1 or completed % log_every == 0 or local_step + 1 == steps:
             message = f"step {completed} train_loss={value:.6f}"
             if validation_text is not None:
@@ -127,6 +130,10 @@ def train(model: GPTLanguageModel, text: str, *, steps=100, batch_size=4,
                 )
                 message += f" validation_loss={validation_loss:.6f}"
             print(message)
+        if metrics_callback is not None:
+            metrics_callback(
+                completed, train_loss=value, validation_loss=validation_loss,
+            )
         if checkpoint_callback is not None:
             checkpoint_callback(model, optimizer, completed)
     return history

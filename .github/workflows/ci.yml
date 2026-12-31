@@ -129,11 +129,11 @@ jobs:
               assert "Traceback" not in output, output
               return output
 
-          output = run_chat("/help\\n/clear\\n/exit\\n")
+          output = run_chat("/help\n/clear\n/exit\n")
           assert "/help     show this command guide" in output, output
           assert "Conversation context cleared." in output, output
           assert "Goodbye." in output, output
-          output = run_chat("What is new today?\\n/exit\\n")
+          output = run_chat("What is new today?\n/exit\n")
           assert "TAVILY_API_KEY is not configured" in output, output
           assert "Goodbye." in output, output
           output = run_chat("")
@@ -172,11 +172,11 @@ jobs:
               assert "Traceback" not in output, output
               return output
 
-          output = run_chat("/help\\n/clear\\n/exit\\n")
+          output = run_chat("/help\n/clear\n/exit\n")
           assert "/help     show this command guide" in output, output
           assert "Conversation context cleared." in output, output
           assert "Goodbye." in output, output
-          output = run_chat("What is new today?\\n/exit\\n")
+          output = run_chat("What is new today?\n/exit\n")
           assert "TAVILY_API_KEY is not configured" in output, output
           assert "Goodbye." in output, output
           output = run_chat("")

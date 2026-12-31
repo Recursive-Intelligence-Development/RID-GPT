@@ -54,6 +54,74 @@ try {
 } catch {
     Stop-Install "Could not download $Asset. Confirm that the latest GitHub Release includes this asset. $($_.Exception.Message)"
 }
+$ChecksumFile = Join-Path $env:TEMP "RID-GPT-SHA256SUMS"
+try {
+    Invoke-WebRequest -Uri "$ReleaseBase/SHA256SUMS" -OutFile $ChecksumFile
+} catch {
+    Stop-Install "Could not download release checksums. $($_.Exception.Message)"
+}
+$ChecksumLine = Get-Content $ChecksumFile | Where-Object { $_ -match '^\s*[0-9a-fA-F]{64}\s+\*?rid_gpt-0\.1\.0\.tar\.gz
+New-Item -ItemType Directory -Force -Path $InstallRoot, $BinDir | Out-Null
+& $Python @PythonArgs -m venv $Venv
+if ($LASTEXITCODE -ne 0) { Stop-Install "Could not create the virtual environment." }
+$VenvPython = Join-Path $Venv "Scripts\python.exe"
+& $VenvPython -m pip install --upgrade pip
+if ($LASTEXITCODE -ne 0) { Stop-Install "Could not upgrade pip." }
+& $VenvPython -m pip install $Archive
+if ($LASTEXITCODE -ne 0) { Stop-Install "Package installation failed." }
+
+$Shim = Join-Path $BinDir "RIDGPT.cmd"
+@"
+@echo off
+"$Venv\Scripts\rid-gpt-chat.exe" %*
+"@ | Set-Content -Encoding ASCII $Shim
+
+$UserPath = [Environment]::GetEnvironmentVariable("Path", "User")
+$PathEntries = @($UserPath -split ";" | Where-Object { $_ })
+if ($PathEntries -notcontains $BinDir) {
+    $NewPath = (@($PathEntries) + $BinDir) -join ";"
+    [Environment]::SetEnvironmentVariable("Path", $NewPath, "User")
+}
+$env:Path = "$BinDir;$env:Path"
+Remove-Item $Archive -Force -ErrorAction SilentlyContinue
+Write-Host "RID-GPT installed. Start it with: RIDGPT"
+Write-Host "Open a new terminal if RIDGPT is not found."
+ } | Select-Object -First 1
+if (-not $ChecksumLine -or $ChecksumLine -notmatch '^\s*([0-9a-fA-F]{64})\s+\*?rid_gpt-0\.1\.0\.tar\.gz
+New-Item -ItemType Directory -Force -Path $InstallRoot, $BinDir | Out-Null
+& $Python @PythonArgs -m venv $Venv
+if ($LASTEXITCODE -ne 0) { Stop-Install "Could not create the virtual environment." }
+$VenvPython = Join-Path $Venv "Scripts\python.exe"
+& $VenvPython -m pip install --upgrade pip
+if ($LASTEXITCODE -ne 0) { Stop-Install "Could not upgrade pip." }
+& $VenvPython -m pip install $Archive
+if ($LASTEXITCODE -ne 0) { Stop-Install "Package installation failed." }
+
+$Shim = Join-Path $BinDir "RIDGPT.cmd"
+@"
+@echo off
+"$Venv\Scripts\rid-gpt-chat.exe" %*
+"@ | Set-Content -Encoding ASCII $Shim
+
+$UserPath = [Environment]::GetEnvironmentVariable("Path", "User")
+$PathEntries = @($UserPath -split ";" | Where-Object { $_ })
+if ($PathEntries -notcontains $BinDir) {
+    $NewPath = (@($PathEntries) + $BinDir) -join ";"
+    [Environment]::SetEnvironmentVariable("Path", $NewPath, "User")
+}
+$env:Path = "$BinDir;$env:Path"
+Remove-Item $Archive -Force -ErrorAction SilentlyContinue
+Write-Host "RID-GPT installed. Start it with: RIDGPT"
+Write-Host "Open a new terminal if RIDGPT is not found."
+) {
+    Stop-Install "Release checksum for $Asset is missing or malformed."
+}
+$ExpectedHash = $Matches[1].ToLowerInvariant()
+$ActualHash = (Get-FileHash -Path $Archive -Algorithm SHA256).Hash.ToLowerInvariant()
+if ($ActualHash -ne $ExpectedHash) {
+    Stop-Install "SHA-256 verification failed for $Asset."
+}
+Remove-Item $ChecksumFile -Force -ErrorAction SilentlyContinue
 
 New-Item -ItemType Directory -Force -Path $InstallRoot, $BinDir | Out-Null
 & $Python @PythonArgs -m venv $Venv

@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 class TrainingRun:
-    def __init__(self, root, *, corpus_bytes, config, hyperparameters, seed, resume=False):
+    def __init__(self, root, *, corpus_bytes, config, hyperparameters, seed, resume=False, details=None):
         self.path = Path(root)
         self.path.mkdir(parents=True, exist_ok=True)
         self.manifest_path = self.path / "run.json"
@@ -19,12 +19,13 @@ class TrainingRun:
             "config": config,
             "hyperparameters": hyperparameters,
             "seed": seed,
+            "details": details or {},
         }
         if resume:
             if not self.manifest_path.is_file() or not self.metrics_path.is_file():
                 raise FileNotFoundError("cannot resume: run manifest or metrics file is missing")
             existing = json.loads(self.manifest_path.read_text(encoding="utf-8"))
-            for key in ("corpus_sha256", "config", "hyperparameters", "seed"):
+            for key in ("corpus_sha256", "config", "hyperparameters", "seed", "details"):
                 if existing.get(key) != identity[key]:
                     raise ValueError(f"resume metadata mismatch: {key}")
             self.manifest = existing

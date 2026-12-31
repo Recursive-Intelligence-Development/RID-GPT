@@ -37,3 +37,21 @@ def test_unified_cli_help_lists_primary_commands(capsys):
     output = capsys.readouterr().out
     for command in ("chat", "train", "generate", "evaluate"):
         assert command in output
+
+
+def test_unified_cli_defaults_to_interactive_chat(monkeypatch):
+    calls = []
+    monkeypatch.setattr(cli, "chat_main", lambda argv=None: calls.append(argv))
+    cli.main([])
+    assert calls == [[]]
+
+
+def test_console_script_names_are_registered():
+    import tomllib
+    from pathlib import Path
+
+    project = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]
+    scripts = project["scripts"]
+    assert scripts["RIDGPT"] == "rid_gpt.cli:main"
+    assert scripts["ridgpt"] == "rid_gpt.cli:main"
+    assert scripts["rid-gpt"] == "rid_gpt.cli:main"

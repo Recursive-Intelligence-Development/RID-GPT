@@ -10,6 +10,7 @@ from .checkpoint import (
 )
 from .config import GPTConfig
 from .data import split_text
+from .corpus import encode_conversations, load_conversation_jsonl, split_conversations
 from .evaluation import evaluate, perplexity
 from .generation import generate
 from .generation_evaluation import evaluate_prompts
@@ -19,9 +20,43 @@ from .tokenizer import ByteTokenizer
 from .training import train
 
 
+def prepare_corpus_main(argv=None):
+    parser = argparse.ArgumentParser(description="Validate and split a conversational JSONL corpus")
+    parser.add_argument("--input", required=True, help="UTF-8 JSONL conversation dataset")
+    parser.add_argument("--output-dir", required=True)
+    parser.add_argument("--validation-fraction", type=float, default=0.1)
+    parser.add_argument("--seed", type=int, default=17)
+    args = parser.parse_args(argv)
+    records, stats = load_conversation_jsonl(args.input)
+    train_records, validation_records = split_conversations(
+        records, args.validation_fraction, args.seed,
+    )
+    destination = Path(args.output_dir)
+    destination.mkdir(parents=True, exist_ok=True)
+    outputs = {}
+    for name, subset in (("train.jsonl", train_records), ("validation.jsonl", validation_records)):
+        path = destination / name
+        temporary = path.with_suffix(path.suffix + ".tmp")
+        temporary.write_text(
+            "".join(json.dumps(record, ensure_ascii=False, sort_keys=True) + "\\n" for record in subset),
+            encoding="utf-8",
+        )
+        temporary.replace(path)
+        outputs[name] = {"records": len(subset), "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+    manifest = {
+        "format": "rid-gpt-corpus-manifest-v1", "source": str(args.input),
+        **stats, "seed": args.seed, "validation_fraction": args.validation_fraction,
+        "outputs": outputs,
+    }
+    manifest_path = destination / "manifest.json"
+    manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\\n", encoding="utf-8")
+    print(f"prepared {len(records)} unique conversations in {destination}")
+
+
 def train_main(argv=None):
     parser = argparse.ArgumentParser(description="Train or resume a RID-GPT model")
-    parser.add_argument("--text", required=True, help="UTF-8 corpus file")
+    parser.add_argument("--text", required=True, help="UTF-8 text corpus or conversation JSONL")
+    parser.add_argument("--data-format", choices=("text", "conversations"), default="text")
     parser.add_argument("--checkpoint", default="checkpoints/rid-gpt.training.json")
     parser.add_argument("--run-dir", help="Run directory; defaults to runs/<corpus-hash-prefix>-seed<seed>")
     parser.add_argument("--resume", action="store_true", help="Resume model, Adam moments and global step")
@@ -42,9 +77,19 @@ def train_main(argv=None):
 
     corpus_path = Path(args.text)
     corpus_bytes = corpus_path.read_bytes()
-    corpus_text = corpus_bytes.decode("utf-8")
-    training_text, validation_text = split_text(corpus_text, args.validation_fraction)
     tokenizer = ByteTokenizer()
+    training_mask = validation_mask = None
+    corpus_stats = {}
+    if args.data_format == "text":
+        corpus_text = corpus_bytes.decode("utf-8")
+        training_text, validation_text = split_text(corpus_text, args.validation_fraction)
+    else:
+        records, corpus_stats = load_conversation_jsonl(corpus_path)
+        train_records, validation_records = split_conversations(
+            records, args.validation_fraction, args.seed,
+        )
+        training_text, training_mask = encode_conversations(train_records)
+        validation_text, validation_mask = encode_conversations(validation_records)
     config = GPTConfig(
         context_length=args.context_length, model_dim=args.model_dim,
         heads=args.heads, layers=args.layers, feedforward_dim=args.model_dim * 2, seed=args.seed,
@@ -56,7 +101,7 @@ def train_main(argv=None):
     hyperparameters = {
         "batch_size": args.batch_size, "learning_rate": args.learning_rate,
         "validation_fraction": args.validation_fraction,
-        "evaluation_batches": args.evaluation_batches,
+        "evaluation_batches": args.evaluation_batches, "data_format": args.data_format,
     }
     run_dir = args.run_dir or f"runs/{hashlib.sha256(corpus_bytes).hexdigest()[:12]}-seed{args.seed}"
     if args.resume:
@@ -141,7 +186,8 @@ def generate_main(argv=None):
 def evaluate_main(argv=None):
     parser = argparse.ArgumentParser(description="Evaluate a RID-GPT checkpoint")
     parser.add_argument("--checkpoint", required=True)
-    parser.add_argument("--text", help="Held-out UTF-8 corpus for next-token loss")
+    parser.add_argument("--text", help="Held-out UTF-8 text corpus or conversation JSONL")
+    parser.add_argument("--data-format", choices=("text", "conversations"), default="text")
     parser.add_argument("--prompts", help="UTF-8 file containing one generation prompt per line")
     parser.add_argument("--output", default="evaluation-report.json")
     parser.add_argument("--batch-size", type=int, default=4)
@@ -154,11 +200,21 @@ def evaluate_main(argv=None):
     model = load_checkpoint(args.checkpoint)
     report = {"format": "rid-gpt-evaluation-suite-v1", "checkpoint": args.checkpoint}
     if args.text:
+        held_out_mask = None
+        if args.data_format == "text":
+            held_out_text = Path(args.text).read_text(encoding="utf-8")
+        else:
+            held_records, held_stats = load_conversation_jsonl(args.text)
+            held_out_text, held_out_mask = encode_conversations(held_records)
+            report["held_out_dataset"] = held_stats
         loss = evaluate(
-            model, Path(args.text).read_text(encoding="utf-8"),
-            batch_size=args.batch_size, batches=args.batches, seed=args.seed,
+            model, held_out_text, batch_size=args.batch_size, batches=args.batches,
+            seed=args.seed, target_mask=held_out_mask,
         )
-        report["held_out"] = {"loss": loss, "perplexity": perplexity(loss)}
+        report["held_out"] = {
+            "loss": loss, "perplexity": perplexity(loss),
+            "objective": "assistant-token-only" if held_out_mask is not None else "all-next-tokens",
+        }
         print(f"held-out loss: {loss:.6f}; perplexity: {perplexity(loss):.4f}")
     if args.prompts:
         prompts = [line.strip() for line in Path(args.prompts).read_text(encoding="utf-8").splitlines() if line.strip()]
@@ -240,10 +296,11 @@ def main(argv=None):
     subparsers = parser.add_subparsers(dest="command", required=True)
     for name, help_text in (
         ("chat", "start an interactive web-backed chat session"),
+        ("prepare-corpus", "validate, deduplicate and split conversational JSONL"),
         ("train", "train or resume a model and write a reproducibility run"),
         ("generate", "generate text from a checkpoint"),
         ("evaluate", "run held-out and prompt-based evaluation"),
     ):
         subparsers.add_parser(name, help=help_text, add_help=False)
     args, remainder = parser.parse_known_args(argv)
-    {"chat": chat_main, "train": train_main, "generate": generate_main, "evaluate": evaluate_main}[args.command](remainder)
+    {"chat": chat_main, "prepare-corpus": prepare_corpus_main, "train": train_main, "generate": generate_main, "evaluate": evaluate_main}[args.command](remainder)

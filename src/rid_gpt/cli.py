@@ -45,7 +45,7 @@ def prepare_corpus_main(argv=None):
         outputs[name] = {"records": len(subset), "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
     manifest = {
         "format": "rid-gpt-corpus-manifest-v1", "source": str(args.input),
-        **stats, "seed": args.seed, "validation_fraction": None if args.validation_text else args.validation_fraction,
+        **stats, "seed": args.seed, "validation_fraction": args.validation_fraction,
         "outputs": outputs,
     }
     manifest_path = destination / "manifest.json"

@@ -382,7 +382,7 @@ def chat_main(argv=None):
             "retrieval": "retrieved source excerpts", "none": "no supporting evidence",
         }.get(response.answer_source, response.answer_source)
         ui.line(ui.paint(f"\n  RIDGPT / {source_label}", "1;38;5;45"))
-            ui.line(response.answer)
+        ui.line(response.answer)
         if response.sources:
             ui.line(ui.paint("\n  SOURCES", "1;38;5;214"))
             for index, source in enumerate(response.sources, 1):

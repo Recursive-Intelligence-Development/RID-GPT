@@ -58,7 +58,7 @@ def test_checkpoint_restores_all_adam_hyperparameters_and_moments(tmp_path):
     assert _weights(restored) == _weights(model)
 
 
-@pytest.mark.parametrize("corruption", ["invalid-json", "wrong-step", "short-moment", "nan-moment"])
+@pytest.mark.parametrize("corruption", ["invalid-json", "wrong-step", "boolean-step", "short-moment", "nan-moment"])
 def test_training_checkpoint_corruption_is_rejected(tmp_path, corruption):
     model = _model()
     optimizer = Adam(model.parameters(), 0.001)
@@ -70,6 +70,8 @@ def test_training_checkpoint_corruption_is_rejected(tmp_path, corruption):
         payload = json.loads(path.read_text(encoding="utf-8"))
         if corruption == "wrong-step":
             payload["global_step"] = 1
+        elif corruption == "boolean-step":
+            payload["optimizer"]["step_count"] = True
         elif corruption == "short-moment":
             payload["optimizer"]["moments"][0]["first"] = []
         elif corruption == "nan-moment":

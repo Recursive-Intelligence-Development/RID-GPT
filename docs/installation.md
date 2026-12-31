@@ -29,7 +29,7 @@ that provide Python with `venv`/ensurepip, as well as macOS. If virtual
 environment creation fails on Linux, install the distribution's Python venv
 package and retry. It installs the environment under
 `~/.local/share/rid-gpt/venv`, creates command links in `~/.local/bin`, and
-adds that directory to `~/.profile` and `~/.zprofile`.
+adds that directory to the startup file selected for the detected shell: `~/.bashrc` for Bash, `~/.zprofile` for zsh, or `~/.profile` for other shells.
 
 Restart the terminal if the command is not available immediately.
 

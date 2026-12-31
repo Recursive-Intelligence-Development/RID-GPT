@@ -1,4 +1,4 @@
-"""Deterministic next-token training with resumable Adam state."""
+"""Deterministic next-token training with resumable Adam and instruction masks."""
 
 import random
 
@@ -25,11 +25,38 @@ def sample_batch(token_ids, batch_size, context_length, *, seed=0):
     return inputs, targets
 
 
+def sample_batch_masked(token_ids, target_mask, batch_size, context_length, *, seed=0):
+    """Sample only windows containing at least one supervised target token."""
+    if len(token_ids) <= context_length:
+        raise ValueError("training corpus must contain more tokens than context_length")
+    if not isinstance(target_mask, (list, tuple)) or len(target_mask) != len(token_ids):
+        raise ValueError("target_mask must match the token sequence length")
+    if type(batch_size) is not int or batch_size <= 0:
+        raise ValueError("batch_size must be a positive integer")
+    starts = [
+        start for start in range(len(token_ids) - context_length)
+        if any(target_mask[start + 1:start + context_length + 1])
+    ]
+    if not starts:
+        raise ValueError("target_mask contains no supervised target window")
+    rng = random.Random(seed)
+    inputs, targets, masks = [], [], []
+    for _ in range(batch_size):
+        start = starts[rng.randrange(len(starts))]
+        inputs.extend(token_ids[start:start + context_length])
+        targets.extend(token_ids[start + 1:start + context_length + 1])
+        masks.extend(bool(value) for value in target_mask[start + 1:start + context_length + 1])
+    return inputs, targets, masks
+
+
 def train(model: GPTLanguageModel, text: str, *, steps=100, batch_size=4,
           learning_rate=0.001, seed=0, log_every=10, validation_text=None,
-          evaluation_batches=4, optimizer=None, start_step=0, checkpoint_callback=None):
+          evaluation_batches=4, optimizer=None, start_step=0, checkpoint_callback=None,
+          target_mask=None, validation_target_mask=None):
     if not isinstance(model, GPTLanguageModel):
         raise TypeError("model must be a GPTLanguageModel")
+    if not isinstance(text, str):
+        raise TypeError("text must be a string")
     if type(steps) is not int or steps <= 0:
         raise ValueError("steps must be a positive integer")
     if type(start_step) is not int or start_step < 0:
@@ -38,6 +65,8 @@ def train(model: GPTLanguageModel, text: str, *, steps=100, batch_size=4,
         raise ValueError("log_every must be a positive integer")
     if validation_text is not None and not isinstance(validation_text, str):
         raise TypeError("validation_text must be a string or None")
+    if validation_target_mask is not None and validation_text is None:
+        raise ValueError("validation_target_mask requires validation_text")
     if type(evaluation_batches) is not int or evaluation_batches <= 0:
         raise ValueError("evaluation_batches must be a positive integer")
     if checkpoint_callback is not None and not callable(checkpoint_callback):
@@ -45,27 +74,43 @@ def train(model: GPTLanguageModel, text: str, *, steps=100, batch_size=4,
     tokenizer = ByteTokenizer()
     model.train(True)
     corpus = tokenizer.encode(text)
-    sample_batch(corpus, batch_size, model.config.context_length, seed=seed)
+    if target_mask is None:
+        sample_batch(corpus, batch_size, model.config.context_length, seed=seed)
+    else:
+        sample_batch_masked(
+            corpus, target_mask, batch_size, model.config.context_length, seed=seed,
+        )
     if validation_text is not None:
         validation_ids = tokenizer.encode(validation_text)
-        if len(validation_ids) <= model.config.context_length:
-            raise ValueError("validation corpus must contain more tokens than context_length")
-    if optimizer is None:
-        optimizer = Adam(model.parameters(), learning_rate=learning_rate)
-    elif not isinstance(optimizer, Adam) or tuple(optimizer.parameters) != tuple(model.parameters()):
+        if validation_target_mask is None:
+            if len(validation_ids) <= model.config.context_length:
+                raise ValueError("validation corpus must contain more tokens than context_length")
+        else:
+            sample_batch_masked(
+                validation_ids, validation_target_mask, 1, model.config.context_length, seed=seed,
+            )
+    optimizer = optimizer or Adam(model.parameters(), learning_rate=learning_rate)
+    if not isinstance(optimizer, Adam) or tuple(optimizer.parameters) != tuple(model.parameters()):
         raise ValueError("optimizer must be an Adam instance bound to this model's parameters")
     if optimizer.step_count != start_step:
         raise ValueError("optimizer step_count must equal start_step")
     history = []
     for local_step in range(steps):
         global_step = start_step + local_step
-        inputs, targets = sample_batch(
-            corpus, batch_size, model.config.context_length, seed=seed + global_step,
-        )
+        if target_mask is None:
+            inputs, targets = sample_batch(
+                corpus, batch_size, model.config.context_length, seed=seed + global_step,
+            )
+            batch_mask = None
+        else:
+            inputs, targets, batch_mask = sample_batch_masked(
+                corpus, target_mask, batch_size, model.config.context_length,
+                seed=seed + global_step,
+            )
         x = model.engine.tensor(inputs, (batch_size, model.config.context_length), dtype=DType.INT64)
         y = model.engine.tensor(targets, (batch_size, model.config.context_length), dtype=DType.INT64)
         optimizer.zero_grad()
-        loss = next_token_cross_entropy(model(x), y)
+        loss = next_token_cross_entropy(model(x), y, batch_mask)
         backward(loss)
         optimizer.step()
         value = float(loss.to_flat_list()[0])
@@ -78,6 +123,7 @@ def train(model: GPTLanguageModel, text: str, *, steps=100, batch_size=4,
                 validation_loss = evaluate(
                     model, validation_text, batch_size=batch_size,
                     batches=evaluation_batches, seed=seed + 10_000,
+                    target_mask=validation_target_mask,
                 )
                 message += f" validation_loss={validation_loss:.6f}"
             print(message)

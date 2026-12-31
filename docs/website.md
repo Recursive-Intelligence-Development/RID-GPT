@@ -1,60 +1,59 @@
 # RID-GPT website
 
-The website in `web/` is a static, responsive interface for a separately hosted RID-GPT inference API. GitHub Pages serves the interface; it does not host or execute the language model.
+The website in `web/` is a static, responsive product and installation landing page. GitHub Pages serves the HTML, styles, logo, and project artwork only. It does not host the model, inference API, or an interactive browser chat client.
 
 ## Design and product principles
 
-The interface follows the AVDC v2.0 design checklist:
+The page follows the AVDC v2.0 design checklist:
 - A clear RID-GPT identity, distinct from generic chat-product templates.
 - Editorial hierarchy and restrained technical visual language.
 - Project details that describe the actual implementation and its current status.
 - No fabricated model capabilities, hosted inference, testimonials, or performance claims.
-- Meaningful controls, visible connection state, and clear separation between the interface and inference service.
+- Clear installation instructions and an explicit first-release-pending state.
 - Keyboard access, visible focus, responsive layouts, and reduced-motion support.
 
-The landing page identifies RID-GPT as an implementation in development, built with RIDPy. Suggested prompts are starting points only; generated responses depend on the checkpoint loaded by the configured API.
+The site presents RID-GPT as a CLI-first language-model project. It does not imply that a hosted model or browser chat is available.
 
-## Interface behavior
+## Website behavior
 
-The client provides:
-- A responsive landing screen and suggested prompt starters.
-- A configurable RID-GPT API endpoint.
-- A health indicator that distinguishes an unreachable API from an API with no loaded checkpoint.
-- Conversation history sent with each request, bounded to the latest six turns.
-- Keyboard-friendly message composition (Enter to send, Shift+Enter for a newline).
-- Keyboard-submittable connection settings, Escape-to-close behavior, and announced connection status.
-- Stale health-check protection so an older request cannot overwrite the latest connection state.
-- Safe text rendering; model output is inserted as text, never interpreted as HTML.
+The page provides:
+- Project overview and accurate model capability limitations.
+- Linux and Windows installer instructions for the first approved release.
+- A visible first-release-pending state until release assets exist.
+- Links to the source repository.
+- A small external-event-listener script for page interactions and copy controls.
 
-The endpoint is saved in browser local storage. The interface accepts HTTPS URLs and HTTP only for localhost development. Do not place private API credentials in browser-side code. The client uses `textContent` for model output and does not interpret model responses as HTML.
+The site does not collect chat messages, store API credentials, or send user content to an inference service.
 
 ## GitHub Pages
 
-The `Deploy RID-GPT website` workflow publishes the static contents of `web/`. The repository's Pages source must be set to **GitHub Actions**. Deployment triggers and allowed branches are controlled by `.github/workflows/pages.yml` and the `github-pages` environment's deployment-branch policy; a successful workflow run is required before treating a change as published.
+The `Deploy RID-GPT website` workflow publishes the static contents of `web/`. The repository's Pages source must be set to **GitHub Actions**. Deployment triggers and allowed branches are controlled by `.github/workflows/pages.yml` and the `github-pages` environment's deployment-branch policy. A successful workflow run and a verified public URL are required before treating a change as published.
 
-## Run the inference API
+## Optional local inference API
 
-Install RID-GPT and the API dependencies:
+A separate FastAPI service exists for users who want to run a trained checkpoint on their own machine or private server. It is not wired into the landing page and is not a hosted service.
+
+Install the project and API dependencies:
 
 ```bash
 python -m pip install .
 python -m pip install -r server/requirements.txt
 ```
 
-Set `RID_GPT_CHECKPOINT` to a trained checkpoint JSON file and configure CORS for the exact Pages origin:
+Set a trained checkpoint and explicitly allow the required browser origin only if you later build or use a separate client:
 
 ```bash
 export RID_GPT_CHECKPOINT="$PWD/artifacts/alice-baseline.json"
 export RID_GPT_ALLOWED_ORIGINS="https://YOUR-ACCOUNT.github.io"
-uvicorn server.rid_gpt_api:app --host 0.0.0.0 --port 8000
+uvicorn server.rid_gpt_api:app --host 127.0.0.1 --port 8000
 ```
 
-The API exposes `GET /health` and `POST /api/chat`. The browser sends recent conversation turns with each request; the API does not persist conversation history. CORS is deny-by-default until `RID_GPT_ALLOWED_ORIGINS` is explicitly configured. The API does not include authentication or rate limiting: keep it on localhost/private networking, or put it behind an authenticated reverse proxy with quotas before any public exposure. Use HTTPS and restrict CORS to the exact website origin.
+The API exposes `GET /health` and `POST /api/chat`. It does not persist conversation history. CORS is deny-by-default until `RID_GPT_ALLOWED_ORIGINS` is explicitly configured. The API has no built-in authentication or rate limiting: keep it on localhost/private networking, or put it behind an authenticated reverse proxy with quotas before any public exposure. Use HTTPS for any remote deployment.
 
 ## Model capability
 
-The Alice-trained byte-level checkpoint is a training baseline, not a general-purpose assistant. The interface must not imply capabilities that have not been demonstrated. The API returns RID-GPT model output and does not silently substitute another model provider.
+The Alice-trained byte-level checkpoint is a training baseline, not a general-purpose assistant. The landing page must not imply capabilities that have not been demonstrated. The API returns RID-GPT model output and does not silently substitute another model provider.
 
 ## Website checks
 
-The Python test suite validates unique page IDs, JavaScript-to-HTML element references, local asset paths, the absence of inline event handlers, safe text rendering, and keyboard access to connection settings. CI also runs `node --check web/app.js`.
+The Python test suite validates unique page IDs, local asset paths, the absence of inline event handlers, accurate first-run messaging, and the absence of the retired browser chat client.

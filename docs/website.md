@@ -34,9 +34,10 @@ The `Deploy RID-GPT website` workflow publishes the static contents of `web/`. T
 
 ## Run the inference API
 
-Install the API dependencies:
+Install RID-GPT and the API dependencies:
 
 ```bash
+python -m pip install .
 python -m pip install -r server/requirements.txt
 ```
 

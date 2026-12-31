@@ -51,13 +51,17 @@ for command_name in RIDGPT ridgpt rid-gpt; do
   ln -sfn "$VENV/bin/$command_name" "$BIN_DIR/$command_name"
 done
 
+# Update only the active user's likely interactive startup file. Never touch
+# multiple shells' profiles or create unrelated startup files.
+case "${SHELL##*/}" in
+  zsh) STARTUP_FILE="$HOME/.zprofile" ;;
+  bash) STARTUP_FILE="$HOME/.bashrc" ;;
+  *) STARTUP_FILE="$HOME/.profile" ;;
+esac
 PATH_LINE='export PATH="$HOME/.local/bin:$PATH"'
-for startup_file in "$HOME/.profile" "$HOME/.bashrc" "$HOME/.zprofile"; do
-  if [ -f "$startup_file" ] && grep -Fq "$PATH_LINE" "$startup_file"; then
-    continue
-  fi
-  printf '\n# Added by RID-GPT installer\n%s\n' "$PATH_LINE" >> "$startup_file"
-done
+if ! { [ -f "$STARTUP_FILE" ] && grep -Fq "$PATH_LINE" "$STARTUP_FILE"; }; then
+  printf '\n# Added by RID-GPT installer\n%s\n' "$PATH_LINE" >> "$STARTUP_FILE"
+fi
 
 case ":$PATH:" in
   *":$BIN_DIR:"*) ;;
@@ -66,4 +70,5 @@ esac
 
 printf '\nRID-GPT installation completed.\n'
 printf 'Run: RIDGPT\n'
+printf 'Updated PATH in: %s\n' "$STARTUP_FILE"
 printf 'Restart your terminal if the command is not yet found in new shells.\n'

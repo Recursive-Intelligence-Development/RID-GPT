@@ -148,5 +148,6 @@ jobs:
             & RIDGPT --help
             if ($LASTEXITCODE -ne 0) { throw "RIDGPT launcher failed after installation." }
           } finally {
-            Stop-Job -Job $serverJob -ErrorAction SilentlyContinue\n            Remove-Job -Job $serverJob -Force -ErrorAction SilentlyContinue
+            Stop-Job -Job $serverJob -ErrorAction SilentlyContinue
+            Remove-Job -Job $serverJob -Force -ErrorAction SilentlyContinue
           }

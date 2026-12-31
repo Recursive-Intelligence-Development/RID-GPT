@@ -85,7 +85,10 @@ def chat(request: ChatRequest):
         # RID-GPT shares one in-memory model. Serialize generation so concurrent
         # requests cannot race while generate() switches the model's train/eval mode.
         with inference_lock:
-            output = generate(model, prompt_ids, request.max_new_tokens)
+            output = generate(
+                model, prompt_ids, request.max_new_tokens,
+                temperature=0.8, top_k=40, seed=17 + len(history),
+            )
         answer = tokenizer.decode(output[len(prompt_ids):]).strip()
     except Exception as exc:
         raise HTTPException(status_code=500, detail="RID-GPT generation failed.") from exc

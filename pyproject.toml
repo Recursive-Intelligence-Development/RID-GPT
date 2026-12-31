@@ -16,6 +16,8 @@ dev = ["pytest>=8"]
 corpus = ["datasets>=3.0.0", "huggingface_hub>=0.25.0"]
 
 [project.scripts]
+RIDGPT = "rid_gpt.cli:main"
+ridgpt = "rid_gpt.cli:main"
 rid-gpt = "rid_gpt.cli:main"
 rid-gpt-train = "rid_gpt.cli:train_main"
 rid-gpt-generate = "rid_gpt.cli:generate_main"

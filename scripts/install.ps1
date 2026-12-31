@@ -12,20 +12,35 @@ function Stop-Install([string]$Message) {
     exit 1
 }
 
-$PythonCommand = Get-Command py -ErrorAction SilentlyContinue
+# Prefer the interpreter selected on PATH (e.g. by the official Python
+# installer or setup-python). The Windows "py -3" launcher may select a
+# newer unsupported interpreter even when a supported one is on PATH.
+$Python = $null
+$PythonArgs = @()
+$PythonCommand = Get-Command python -ErrorAction SilentlyContinue
 if ($PythonCommand) {
-    $Python = "py"
-    $PythonArgs = @("-3")
-} else {
-    $PythonCommand = Get-Command python -ErrorAction SilentlyContinue
-    if (-not $PythonCommand) { Stop-Install "Python 3.10–3.14 is required. Install Python and rerun." }
-    $Python = $PythonCommand.Source
-    $PythonArgs = @()
+    $Candidate = $PythonCommand.Source
+    $CandidateVersion = & $Candidate -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')"
+    if ($LASTEXITCODE -eq 0 -and $CandidateVersion -match "^3\.(10|11|12|13|14)$") {
+        $Python = $Candidate
+    }
 }
 
-$Version = & $Python @PythonArgs -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')"
-if ($LASTEXITCODE -ne 0 -or $Version -notmatch "^3\.(10|11|12|13|14)$") {
-    Stop-Install "Python 3.10–3.14 is required; found $Version."
+if (-not $Python) {
+    $Launcher = Get-Command py -ErrorAction SilentlyContinue
+    if ($Launcher) {
+        foreach ($Minor in @(14, 13, 12, 11, 10)) {
+            & py "-3.$Minor" -c "import sys" 2>$null
+            if ($LASTEXITCODE -eq 0) {
+                $Python = "py"
+                $PythonArgs = @("-3.$Minor")
+                break
+            }
+        }
+    }
+}
+if (-not $Python) {
+    Stop-Install "Python 3.10–3.14 is required. Install a supported Python version and rerun."
 }
 
 $ReleaseBase = if ($env:RID_GPT_RELEASE_BASE_URL) {

@@ -1,5 +1,7 @@
 # RID-GPT
 
+See [CHANGELOG.md](CHANGELOG.md) for the 0.1.0 release-candidate scope and known limitations.
+
 RID-GPT is the first language-model implementation built with RIDPy. Its model, tokenizer, training, evaluation, and chat code are maintained in this repository, separately from the official RID framework repository.
 
 **Learn. Improve. Evolve.**
@@ -15,14 +17,22 @@ This is a compact trainable baseline, not a pretrained general-purpose assistant
 
 ## Web-backed chatbot
 
-RID-GPT uses its bounded Tavily adapter to call a web-search provider and return source snippets and URLs. The search adapter currently uses Tavily:
+RID-GPT defaults to local checkpoint generation. It does not send ordinary messages to a search provider automatically. To request internet access, set a Tavily API key and use the explicit `/search` command:
 
 ```bash
 export TAVILY_API_KEY="your-tavily-api-key"
-rid-gpt-chat
+RIDGPT
 ```
 
-Without a checkpoint, the chatbot runs in web-answer bootstrap mode and labels Tavily's answer as such. With a checkpoint, it includes retrieved evidence in the model prompt and labels the response as RID-GPT-generated. Model-generated factual answers still require evaluation against their cited sources.
+Inside the session, enter `/search current RIDPy documentation`. The CLI returns source URLs. Without a checkpoint, the answer is attributed to Tavily; with a checkpoint, retrieved evidence is passed to RID-GPT for generation. Autonomous model-selected tool calling is not implemented, and web content is treated as untrusted input.
+
+For local generation, pass a trained checkpoint. No web key is required:
+
+```bash
+RIDGPT --checkpoint checkpoints/run-a.json
+```
+
+The interactive CLI starts without an API key. Use `/help`, `/clear`, `/search <query>`, and `/exit`. If no checkpoint is loaded, ordinary messages explain how to train/load one or explicitly request web search. No external model provider is silently substituted.
 
 ## Train and resume
 
@@ -69,17 +79,23 @@ GitHub Actions downloads Project Gutenberg eBook 11 (*Alice's Adventures in Wond
 
 ## Framework boundary
 
-RID-GPT uses RIDPy for tensor, neural-network, and autodiff primitives. The Tavily integration, chat orchestration, tokenizer, model, training, evaluation, and interface belong here. **Never put RID-GPT implementation files into the official RID repository.**
+RID-GPT consumes the published RIDPy package for tensor, neural-network, and autodiff primitives. The tokenizer, model architecture, training, evaluation, chat orchestration, Tavily adapter, inference API, website, and installers are maintained here. **Never put RID-GPT implementation files into the official RID repository.**
 
-CI installs the published RIDPy package from PyPI and verifies the tensor, neural-network, and autodiff APIs used by RID-GPT.
+CI installs RIDPy from PyPI and verifies the public runtime APIs used by this project.
 
-## Install
+## Install from source
 
-After RIDPy 3.1.0 is published:
+```bash
+python -m pip install .
+```
+
+For development and tests:
 
 ```bash
 python -m pip install -e ".[dev]"
 ```
+
+The tag-driven release workflow is configured to publish Linux and Windows installers plus a `SHA256SUMS` manifest. Each installer verifies the downloaded source archive before installing. These download URLs will become live only after the first GitHub Release is created.
 
 ## Verification
 

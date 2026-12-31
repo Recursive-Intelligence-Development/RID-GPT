@@ -9,7 +9,7 @@ import math
 from .generation import generate
 from .model import GPTLanguageModel
 from .tokenizer import ByteTokenizer
-from .web_search import TavilySearchProvider, WebSearchError
+from .web_search import TavilySearchProvider, WebSearchConfigurationError
 
 
 @dataclass(frozen=True)
@@ -69,12 +69,39 @@ class RIDChatbot:
         self.tokenizer = ByteTokenizer()
         self.history: list[tuple[str, str]] = []
 
-    def ask(self, question: str) -> ChatResponse:
+    def ask(self, question: str, *, use_web: bool = False) -> ChatResponse:
         if not isinstance(question, str) or not question.strip():
             raise ValueError("question must be a non-empty string")
+        if type(use_web) is not bool:
+            raise TypeError("use_web must be a boolean")
         question = question.strip()
         if len(question) > 400:
             raise ValueError("question must be at most 400 characters")
+
+        if not use_web:
+            if self.model is None:
+                raise WebSearchConfigurationError(
+                    "No local checkpoint is loaded. Train/load a checkpoint, or explicitly "
+                    "request internet access with /search <query>."
+                )
+            local_prompt = self._build_local_prompt(question, self.history[-6:])
+            prompt_ids = self.tokenizer.encode(local_prompt)[-self.model.config.context_length:]
+            generated = generate(
+                self.model, prompt_ids, self.max_new_tokens,
+                temperature=self.temperature, top_k=self.top_k,
+                seed=17 + len(self.history),
+            )
+            answer = self.tokenizer.decode(generated[len(prompt_ids):]).strip()
+            if not answer:
+                answer = "The RID-GPT model did not generate a response."
+            self._remember(question, answer)
+            return ChatResponse(question, answer, (), True, "rid-gpt-local")
+
+        if not self.provider.api_key:
+            raise WebSearchConfigurationError(
+                "TAVILY_API_KEY is not configured. Set it before using /search."
+            )
+
         search_query = question
         if self.history:
             context = " | ".join(
@@ -86,12 +113,10 @@ class RIDChatbot:
             context_budget = 400 - len(prefix) - len(suffix)
             if context_budget > 0:
                 search_query = prefix + context[-context_budget:] + suffix
-        try:
-            provider_answer, raw_results = self.provider.search_with_answer(
-                search_query, max_results=self.max_results,
-            )
-        except WebSearchError:
-            raise
+
+        provider_answer, raw_results = self.provider.search_with_answer(
+            search_query, max_results=self.max_results,
+        )
         sources = tuple(
             ChatSource(
                 title=item.title,
@@ -132,6 +157,21 @@ class RIDChatbot:
     def _remember(self, question: str, answer: str) -> None:
         self.history.append((question, answer))
         del self.history[:-12]
+
+    @staticmethod
+    def _build_local_prompt(
+        question: str,
+        history: list[tuple[str, str]] | None = None,
+    ) -> str:
+        prior_turns = "\\n".join(
+            f"User: {past_question}\\nRID-GPT: {past_answer}"
+            for past_question, past_answer in (history or [])
+        )
+        return (
+            "You are RID-GPT, a locally running language model. Answer clearly and concisely. "
+            "Do not claim to have searched the web or verified current facts. If you do not know, say so.\\n\\n"
+            f"Conversation so far:\\n{prior_turns}\\n\\nUser: {question}\\nRID-GPT:"
+        )
 
     @staticmethod
     def _retrieval_answer(sources: tuple[ChatSource, ...]) -> str:

@@ -144,15 +144,9 @@ def evaluate_main():
     parser.add_argument("--prompts", required=True, help="JSON file containing a fixed list of prompts")
     parser.add_argument("--output", default="evaluation/generated-samples.json")
     parser.add_argument("--tokens", type=int, default=160)
-    parser.add_argument("--temperature", type=float, default=0.8)
-    parser.add_argument("--top-k", type=int, default=40)
-    parser.add_argument("--seed", type=int, default=17)
     args = parser.parse_args()
     prompts = json.loads(Path(args.prompts).read_text(encoding="utf-8"))
-    result = evaluate_prompts(
-        load_checkpoint(args.checkpoint), prompts, max_new_tokens=args.tokens,
-        temperature=args.temperature, top_k=args.top_k, seed=args.seed,
-    )
+    result = evaluate_prompts(load_checkpoint(args.checkpoint), prompts, max_new_tokens=args.tokens)
     result["checkpoint_sha256"] = hashlib.sha256(Path(args.checkpoint).read_bytes()).hexdigest()
     result["prompts_sha256"] = _sha256(json.dumps(prompts, ensure_ascii=False, separators=(",", ":")))
     destination = Path(args.output)
@@ -199,11 +193,11 @@ def compare_main():
 
 
 def chat_main():
-    """Run an interactive internet-backed RID-GPT chat session."""
+    """Run local RID-GPT chat with explicitly requested optional web search."""
     from .chat import RIDChatbot
     from .web_search import TavilySearchProvider, WebSearchError
 
-    parser = argparse.ArgumentParser(description="Chat with RID-GPT using current web search results")
+    parser = argparse.ArgumentParser(description="Chat with a local RID-GPT checkpoint; use /search for internet access")
     parser.add_argument("--checkpoint", help="Optional trained RID-GPT checkpoint")
     parser.add_argument("--max-results", type=int, default=5)
     parser.add_argument("--max-new-tokens", type=int, default=160)
@@ -211,32 +205,66 @@ def chat_main():
     parser.add_argument("--top-k", type=int, default=40)
     args = parser.parse_args()
     model = load_checkpoint(args.checkpoint) if args.checkpoint else None
+    provider = TavilySearchProvider()
     chatbot = RIDChatbot(
-        TavilySearchProvider(), model=model, max_results=args.max_results,
+        provider, model=model, max_results=args.max_results,
         max_new_tokens=args.max_new_tokens, temperature=args.temperature,
         top_k=args.top_k,
     )
-    mode = "trained RID-GPT model + web evidence" if model else "Tavily web-answer bootstrap"
-    print(f"RID-GPT ({mode}). Ask a question; enter /exit to quit.")
+    if model is not None:
+        print("RID-GPT local checkpoint mode. Use /search <query> to request web evidence.")
+    elif getattr(provider, "api_key", None):
+        print("RID-GPT ready. Use /search <query> for Tavily web answers; local generation needs --checkpoint.")
+    else:
+        print("RID-GPT ready. Local generation needs --checkpoint; /search needs TAVILY_API_KEY.")
+    print("Commands: /help, /clear, /search <query>, /exit")
+
     while True:
         try:
-            question = input("\nYou> ").strip()
+            entered = input("\nYou> ").strip()
         except (EOFError, KeyboardInterrupt):
             print("\nGoodbye.")
             return
-        if question.lower() in {"/exit", "/quit", "exit", "quit"}:
+
+        command = entered.lower()
+        if command in {"/exit", "/quit", "exit", "quit"}:
             print("Goodbye.")
             return
+        if command == "/help":
+            print("Commands: /help shows this message; /clear clears history; /search <query> explicitly searches the web; /exit quits.")
+            print("Normal messages use the local checkpoint. Web search requires TAVILY_API_KEY.")
+            continue
+        if command == "/clear":
+            chatbot.history.clear()
+            print("Conversation history cleared.")
+            continue
+        use_web = command == "/search" or command.startswith("/search ")
+        if use_web:
+            if command == "/search" or not entered[len("/search"):].strip():
+                print("Usage: /search <query>")
+                continue
+            question = entered[len("/search"):].strip()
+        else:
+            if command.startswith("/"):
+                print("Unknown command. Use /help to see available commands.")
+                continue
+            question = entered
         if not question:
             continue
+
         try:
-            response = chatbot.ask(question)
+            response = chatbot.ask(question, use_web=use_web)
         except WebSearchError as exc:
-            print(f"RID-GPT search error: {exc}")
+            print(f"RID-GPT error: {exc}")
             continue
-        label = {"rid-gpt": "RID-GPT model", "tavily": "Tavily web answer",
-                 "retrieval": "retrieved source excerpts", "none": "no supporting evidence"}.get(
-                     response.answer_source, response.answer_source)
+
+        label = {
+            "rid-gpt": "RID-GPT model",
+            "rid-gpt-local": "RID-GPT local model",
+            "tavily": "Tavily web answer",
+            "retrieval": "retrieved source excerpts",
+            "none": "no supporting evidence",
+        }.get(response.answer_source, response.answer_source)
         print(f"\nRID-GPT ({label})> {response.answer}")
         if response.sources:
             print("\nSources:")

@@ -1,7 +1,5 @@
 name: RID-GPT CI
 
-# Exercise the current quality-gate branch against the published RIDPy wheel.
-
 on:
   push:
     branches: [main, "feat/**", "fix/**"]
@@ -57,6 +55,99 @@ jobs:
         working-directory: source
         run: python -m pip install --upgrade pip && python -m pip install -e ".[dev]"
 
+      - name: Validate Linux installer syntax
+        run: bash -n source/scripts/install.sh
+
+      - name: Build source distribution
+        working-directory: source
+        run: |
+          python -m pip install --upgrade build
+          python -m build --sdist
+          cd dist
+          sha256sum rid_gpt-0.1.0.tar.gz > SHA256SUMS
+
+      - name: Test Linux installer on a clean runner
+        env:
+          RID_GPT_RELEASE_BASE_URL: http://127.0.0.1:8765
+        run: |
+          python -m http.server 8765 --directory source/dist >/tmp/rid-gpt-test-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            if curl --silent --fail http://127.0.0.1:8765/rid_gpt-0.1.0.tar.gz --output /dev/null; then break; fi
+            sleep 1
+          done
+          export HOME="$RUNNER_TEMP/rid-gpt-clean-home"
+          export XDG_DATA_HOME="$HOME/.local/share"
+          mkdir -p "$HOME"
+          bash source/scripts/install.sh
+          "$HOME/.local/bin/RIDGPT" --help
+
+      - name: Check website JavaScript syntax
+        working-directory: source
+        run: |
+          node --check web/scripts.js
+
       - name: Run tests
         working-directory: source
         run: python -m pytest
+
+  windows-installer:
+    runs-on: windows-latest
+    steps:
+      - name: Download source archive
+        env:
+          SOURCE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://api.github.com/repos/${env:GITHUB_REPOSITORY}/tarball/${env:SOURCE_REF}" -OutFile source.tar.gz
+          New-Item -ItemType Directory source | Out-Null
+          tar -xzf source.tar.gz --strip-components=1 -C source
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build source distribution
+        shell: pwsh
+        working-directory: source
+        run: |
+          python -m pip install --upgrade build
+          python -m build --sdist
+          $hash = (Get-FileHash -Path dist/rid_gpt-0.1.0.tar.gz -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  rid_gpt-0.1.0.tar.gz" | Set-Content -Encoding ASCII dist/SHA256SUMS
+
+      - name: Test Windows installer on a clean runner
+        shell: pwsh
+        working-directory: source
+        env:
+          RID_GPT_RELEASE_BASE_URL: http://127.0.0.1:8766
+        run: |
+          $sourceDist = Join-Path $PWD "dist"
+          if (-not (Test-Path (Join-Path $sourceDist "rid_gpt-0.1.0.tar.gz"))) { throw "Built source archive missing: $sourceDist" }
+          $pythonPath = (Get-Command python).Source
+          $serverJob = Start-Job -ScriptBlock {
+            param($pythonExecutable, $directory)
+            & $pythonExecutable -m http.server 8766 --directory $directory
+          } -ArgumentList $pythonPath, $sourceDist
+          try {
+            $ready = $false
+            for ($attempt = 0; $attempt -lt 30; $attempt++) {
+              try {
+                Invoke-WebRequest -Uri "http://127.0.0.1:8766/rid_gpt-0.1.0.tar.gz" -OutFile "$env:TEMP\rid-gpt-test.tar.gz"
+                $ready = $true
+                break
+              } catch { Start-Sleep -Seconds 1 }
+            }
+            if (-not $ready) { Receive-Job -Job $serverJob -Keep; throw "Local package server did not become ready (job state: $($serverJob.State))." }
+            $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP "rid-gpt-clean-localappdata"
+            New-Item -ItemType Directory -Force -Path $env:LOCALAPPDATA | Out-Null
+            & "$PWD/scripts/install.ps1"
+            if ($LASTEXITCODE -ne 0) { throw "Windows installer failed." }
+            $env:Path = "$env:LOCALAPPDATA\RID-GPT\bin;$env:Path"
+            & RIDGPT --help
+            if ($LASTEXITCODE -ne 0) { throw "RIDGPT launcher failed after installation." }
+          } finally {
+            Stop-Job -Job $serverJob -ErrorAction SilentlyContinue
+            Remove-Job -Job $serverJob -Force -ErrorAction SilentlyContinue
+          }

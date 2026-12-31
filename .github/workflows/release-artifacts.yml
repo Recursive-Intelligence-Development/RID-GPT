@@ -43,6 +43,16 @@ jobs:
           /tmp/rid-gpt-release-test/bin/rid-gpt --help
           /tmp/rid-gpt-release-test/bin/python -m rid_gpt --help
 
+      - name: Verify clean source distribution installation
+        working-directory: source
+        run: |
+          python -m venv /tmp/rid-gpt-sdist-test
+          /tmp/rid-gpt-sdist-test/bin/python -m pip install dist/*.tar.gz
+          /tmp/rid-gpt-sdist-test/bin/RIDGPT --help
+          /tmp/rid-gpt-sdist-test/bin/ridgpt --help
+          /tmp/rid-gpt-sdist-test/bin/rid-gpt --help
+          /tmp/rid-gpt-sdist-test/bin/python -m rid_gpt --help
+
       - name: Assemble installer bundle and checksums
         working-directory: source
         run: |

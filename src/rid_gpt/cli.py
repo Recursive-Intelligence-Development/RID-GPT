@@ -193,11 +193,11 @@ def compare_main():
 
 
 def chat_main():
-    """Run an interactive RID-GPT chat session with optional web search."""
+    """Run local RID-GPT chat with explicitly requested optional web search."""
     from .chat import RIDChatbot
     from .web_search import TavilySearchProvider, WebSearchError
 
-    parser = argparse.ArgumentParser(description="Chat with RID-GPT using a local checkpoint and optional web search")
+    parser = argparse.ArgumentParser(description="Chat with a local RID-GPT checkpoint; use /search for internet access")
     parser.add_argument("--checkpoint", help="Optional trained RID-GPT checkpoint")
     parser.add_argument("--max-results", type=int, default=5)
     parser.add_argument("--max-new-tokens", type=int, default=160)
@@ -211,39 +211,46 @@ def chat_main():
         max_new_tokens=args.max_new_tokens, temperature=args.temperature,
         top_k=args.top_k,
     )
-    if not getattr(provider, "api_key", None) and model is None:
-        print("RID-GPT is ready. Web search needs TAVILY_API_KEY; local generation needs --checkpoint.")
-    elif not getattr(provider, "api_key", None):
-        print("RID-GPT local checkpoint mode. Web search is disabled until TAVILY_API_KEY is configured.")
+    if model is not None:
+        print("RID-GPT local checkpoint mode. Use /search <query> to request web evidence.")
+    elif getattr(provider, "api_key", None):
+        print("RID-GPT ready. Use /search <query> for Tavily web answers; local generation needs --checkpoint.")
     else:
-        mode = "trained RID-GPT model + web evidence" if model else "Tavily web-answer bootstrap"
-        print(f"RID-GPT ({mode}).")
-    print("Commands: /help, /clear, /exit")
+        print("RID-GPT ready. Local generation needs --checkpoint; /search needs TAVILY_API_KEY.")
+    print("Commands: /help, /clear, /search <query>, /exit")
 
     while True:
         try:
-            question = input("\nYou> ").strip()
+            entered = input("\nYou> ").strip()
         except (EOFError, KeyboardInterrupt):
             print("\nGoodbye.")
             return
 
-        command = question.lower()
+        command = entered.lower()
         if command in {"/exit", "/quit", "exit", "quit"}:
             print("Goodbye.")
             return
         if command == "/help":
-            print("Commands: /help shows this message; /clear clears conversation history; /exit quits.")
-            print("Web search requires TAVILY_API_KEY. Local generation requires --checkpoint.")
+            print("Commands: /help shows this message; /clear clears history; /search <query> explicitly searches the web; /exit quits.")
+            print("Normal messages use the local checkpoint. Web search requires TAVILY_API_KEY.")
             continue
         if command == "/clear":
             chatbot.history.clear()
             print("Conversation history cleared.")
             continue
+        use_web = command.startswith("/search")
+        if use_web:
+            if command == "/search" or not entered[len("/search"):].strip():
+                print("Usage: /search <query>")
+                continue
+            question = entered[len("/search"):].strip()
+        else:
+            question = entered
         if not question:
             continue
 
         try:
-            response = chatbot.ask(question)
+            response = chatbot.ask(question, use_web=use_web)
         except WebSearchError as exc:
             print(f"RID-GPT error: {exc}")
             continue

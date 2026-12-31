@@ -55,3 +55,16 @@ def test_chat_rejects_invalid_generation_limits():
             "max_new_tokens": 10000,
         })
         assert response.status_code == 422
+
+
+def test_cors_is_deny_by_default():
+    with TestClient(rid_gpt_api.app) as client:
+        response = client.options(
+            "/api/chat",
+            headers={
+                "Origin": "https://untrusted.example",
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "content-type",
+            },
+        )
+        assert "access-control-allow-origin" not in response.headers

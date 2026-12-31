@@ -311,20 +311,43 @@ def evaluate_main(argv=None):
 
 def chat_main(argv=None):
     """Run an interactive internet-backed RID-GPT chat session."""
+    import os
     from .chat import RIDChatbot
-    from .web_search import TavilySearchProvider, WebSearchError
+    from .web_search import TavilySearchProvider, WebSearchConfigurationError, WebSearchError
     parser = argparse.ArgumentParser(description="Chat with RID-GPT using current web search results")
     parser.add_argument("--checkpoint", help="Optional trained RID-GPT checkpoint for model-generated answers")
     parser.add_argument("--max-results", type=int, default=5)
     parser.add_argument("--max-new-tokens", type=int, default=160)
     args = parser.parse_args(argv)
-    model = load_checkpoint(args.checkpoint) if args.checkpoint else None
+
+    checkpoint = args.checkpoint
+    if checkpoint is None:
+        for candidate in (
+            Path("checkpoints/rid-gpt.inference.json"),
+            Path("checkpoints/rid-gpt.json"),
+        ):
+            if candidate.is_file():
+                checkpoint = str(candidate)
+                print(f"Found local model checkpoint: {checkpoint}")
+                break
+    model = load_checkpoint(checkpoint) if checkpoint else None
     chatbot = RIDChatbot(
         TavilySearchProvider(), model=model,
         max_results=args.max_results, max_new_tokens=args.max_new_tokens,
     )
-    mode = "trained RID-GPT model + web evidence" if model else "Tavily web-answer bootstrap"
+    mode = "trained RID-GPT model + web evidence" if model else "web-answer bootstrap (no local model checkpoint found)"
     print(f"RID-GPT ({mode}). Ask a question; /help for commands, /exit to quit.")
+    if not model:
+        print(
+            "First-run setup: no trained RID-GPT weights were found. Train a model "
+            "with 'RIDGPT train --text PATH --steps N', then launch with "
+            "'RIDGPT chat --checkpoint checkpoints/rid-gpt.inference.json'."
+        )
+    if not os.environ.get("TAVILY_API_KEY"):
+        print(
+            "Web search is not configured. Set TAVILY_API_KEY to enable the current "
+            "web-backed chat mode; local model-only chat is not yet available."
+        )
     while True:
         try:
             question = input("\nYou> ").strip()
@@ -361,9 +384,13 @@ def chat_main(argv=None):
 
 
 def main(argv=None):
-    """Unified RID-GPT CLI: chat, train, generate, and evaluate."""
+    """Unified RID-GPT CLI; launching without arguments starts interactive chat."""
+    import sys
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if not argv:
+        argv = ["chat"]
     parser = argparse.ArgumentParser(
-        prog="rid-gpt", description="RID-GPT — a language-model CLI built with RIDPy",
+        prog="RIDGPT", description="RID-GPT — a language-model CLI built with RIDPy",
         epilog=(
             "Examples:\n  rid-gpt chat\n"
             "  rid-gpt train --text data/corpus.txt --steps 500\n"
@@ -372,6 +399,7 @@ def main(argv=None):
             "  rid-gpt evaluate --checkpoint checkpoints/rid-gpt.inference.json --prompts data/prompts.txt"
         ), formatter_class=argparse.RawDescriptionHelpFormatter,
     )
+    parser.add_argument("--version", action="version", version="RID-GPT 0.1.0")
     subparsers = parser.add_subparsers(dest="command", required=True)
     for name, help_text in (
         ("chat", "start an interactive web-backed chat session"),

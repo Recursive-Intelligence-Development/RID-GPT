@@ -103,6 +103,16 @@ def train_main(argv=None):
             validation_records, validation_stats = load_conversation_jsonl(
                 args.validation_text, require_multiple=False,
             )
+            train_keys = {
+                json.dumps(record, ensure_ascii=False, sort_keys=True)
+                for record in records
+            }
+            validation_keys = {
+                json.dumps(record, ensure_ascii=False, sort_keys=True)
+                for record in validation_records
+            }
+            if train_keys & validation_keys:
+                parser.error("training and validation conversation files overlap")
             train_records = records
         else:
             train_records, validation_records = split_conversations(

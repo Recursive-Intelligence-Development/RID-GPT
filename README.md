@@ -68,6 +68,39 @@ rid-gpt train \
 
 Training makes a deterministic contiguous train/validation split and reports both losses. It writes a checkpoint and a machine-readable report next to it. The report records the full corpus SHA-256, split sizes, model configuration, hyperparameters, seed, final training loss, held-out loss, and held-out perplexity.
 
+### Prepare conversational data
+
+RID-GPT accepts strict UTF-8 JSONL records in either prompt/completion form or
+role-tagged conversation form. Duplicate normalized records are removed, the
+held-out split is made at conversation boundaries, and only assistant content
+bytes contribute to the supervised instruction-tuning loss.
+
+Prepare an auditable deterministic split:
+
+```bash
+rid-gpt prepare-corpus \
+  --input data/conversations.jsonl \
+  --output-dir data/prepared \
+  --validation-fraction 0.1 \
+  --seed 17
+```
+
+Train with assistant-only supervision:
+
+```bash
+rid-gpt train \
+  --text data/conversations.jsonl \
+  --data-format conversations \
+  --steps 1000 \
+  --seed 17 \
+  --checkpoint checkpoints/rid-gpt.training.json
+```
+
+The run manifest records source hashes, deduplication counts, split sizes,
+model configuration, optimizer settings, and seed. Evaluate conversation
+checkpoints on a separate held-out JSONL file with
+`rid-gpt evaluate --data-format conversations --text data/held-out.jsonl`.
+
 ### Generate
 
 ```bash
@@ -88,7 +121,7 @@ rid-gpt evaluate \
   --batches 16
 ```
 
-The current checkpoint stores model parameters for inference. Exact training resumption, including optimizer moments and step count, is not yet implemented.
+Training checkpoints now preserve model parameters, Adam first/second moments, optimizer hyperparameters, and the global step. Resuming validates the corpus hash, split, model configuration, seed, and training settings. Metrics beyond the last durable checkpoint are reconciled after an interrupted run.
 
 ## Model baseline and qualification
 

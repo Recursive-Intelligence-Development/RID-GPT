@@ -132,6 +132,12 @@ def train_main(argv=None):
     run = TrainingRun(
         run_dir, corpus_bytes=corpus_bytes, config=config.to_dict(),
         hyperparameters=hyperparameters, seed=args.seed, resume=args.resume,
+        details={
+            "data_format": args.data_format,
+            "training_bytes": len(tokenizer.encode(training_text)),
+            "validation_bytes": len(tokenizer.encode(validation_text)),
+            "corpus_stats": corpus_stats,
+        },
     )
     if args.resume:
         run.reconcile_metrics(start_step)

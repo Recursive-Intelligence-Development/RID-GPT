@@ -77,22 +77,22 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .hero-aside dl div { display: flex; justify-content: space-between; gap: 10px; }
 .hero-aside dt { color: #70829a; font: 8px var(--mono); letter-spacing: .7px; }
 .hero-aside dd { margin: 0; color: #c5d3e5; font-size: 9px; text-align: right; }
-.install-section { margin: 0 0 27px; padding: 17px 0 18px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.install-section { margin: 0 0 30px; padding: 22px 0 20px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .install-heading { display: flex; align-items: end; justify-content: space-between; gap: 14px; }
-.install-heading h2 { margin: 6px 0 0; color: #e1eaf6; font-size: 17px; font-weight: 600; letter-spacing: -.5px; }
-.install-status { padding: 6px 8px; border: 1px solid #6b5534; color: #d6b77c; font: 8px var(--mono); letter-spacing: .7px; white-space: nowrap; }
-.install-intro { max-width: 690px; margin: 11px 0 14px; color: var(--muted); font-size: 10px; line-height: 1.8; }
-.install-section code { color: #dceaff; font-family: var(--mono); font-size: .92em; }
-.install-platforms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.install-platform { min-width: 0; border: 1px solid var(--line); background: #0b121d; }
-.install-platform-title { display: flex; align-items: center; justify-content: space-between; padding: 9px 11px; border-bottom: 1px solid var(--line); }
-.install-platform-title strong { color: #dce7f5; font-size: 10px; }
-.install-platform-title span { color: var(--subtle); font: 8px var(--mono); }
-.install-platform pre { overflow-x: auto; margin: 0; padding: 11px; color: #b8cbe2; font: 9px/1.8 var(--mono); white-space: pre; }
-.install-notice { margin: 11px 0 0; color: #b8a47e; font-size: 9px; line-height: 1.7; }
-.install-notice strong { color: #e0c28a; }
-.install-first-run { margin-top: 13px; padding: 11px 12px; border-left: 2px solid #45678d; background: #101a28; }
-.install-first-run p { margin: 6px 0 0; color: #9eafc4; font-size: 9px; line-height: 1.8; }
+.install-heading h2 { margin: 7px 0 0; color: #e1eaf6; font-size: 19px; font-weight: 650; letter-spacing: -.6px; }
+.install-status { padding: 6px 9px; border: 1px solid #6b5534; color: #e0c28a; font: 9px var(--mono); letter-spacing: .55px; white-space: nowrap; }
+.install-intro { max-width: 700px; margin: 12px 0 17px; color: #b1bfd0; font-size: 12px; line-height: 1.8; }
+.install-section code { color: #e2efff; font-family: var(--mono); font-size: .94em; }
+.install-platforms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.install-platform { min-width: 0; border: 1px solid #2b3c52; border-radius: 5px; background: #0b121d; }
+.install-platform-title { display: flex; align-items: center; justify-content: space-between; padding: 11px 13px; border-bottom: 1px solid var(--line); }
+.install-platform-title strong { color: #e0eaf7; font-size: 11px; }
+.install-platform-title span { color: #91a3ba; font: 9px var(--mono); }
+.install-platform pre { overflow-x: auto; margin: 0; padding: 13px; color: #c4d4e8; font: 10px/1.9 var(--mono); white-space: pre; tab-size: 2; }
+.install-notice { margin: 13px 0 0; color: #c6b38f; font-size: 10px; line-height: 1.75; }
+.install-notice strong { color: #f0d39b; }
+.install-first-run { margin-top: 15px; padding: 13px 14px; border-left: 2px solid #668db8; background: #101a28; }
+.install-first-run p { margin: 7px 0 0; color: #b2c0d1; font-size: 11px; line-height: 1.8; }
 .explore-heading { display: flex; align-items: end; justify-content: space-between; gap: 20px; padding: 17px 0 12px; border-top: 1px solid var(--line); }
 .explore-heading h2 { margin: 6px 0 0; color: #e1eaf6; font-size: 17px; font-weight: 600; letter-spacing: -.5px; }
 .explore-count { padding-bottom: 3px; color: #657c98; font-size: 8px; }
@@ -164,6 +164,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .hero-aside dl { grid-template-columns: repeat(3, 1fr); gap: 9px; }
   .hero-aside dl div { display: grid; gap: 5px; }
   .hero-aside dd { text-align: left; }
+  .install-platforms { grid-template-columns: 1fr; }
+  .install-platform pre { font-size: 10px; }
   .prompt-grid { grid-template-columns: 1fr; }
   .prompt-card { min-height: 62px; grid-template-columns: 27px minmax(0, 1fr) 12px; border-right: 0; border-bottom: 1px solid var(--line); padding: 12px; }
   .prompt-card:last-child { border-bottom: 0; }

@@ -19,7 +19,8 @@ if not ((3, 10) <= sys.version_info[:2] <= (3, 14)):
 PY
 command -v curl >/dev/null 2>&1 || fail "curl is required."
 
-URL="https://github.com/$REPO/releases/latest/download/$ASSET"
+RELEASE_BASE="${RID_GPT_RELEASE_BASE_URL:-https://github.com/$REPO/releases/latest/download}"
+URL="$RELEASE_BASE/$ASSET"
 printf 'Downloading RID-GPT package…\n'
 curl --fail --location --silent --show-error "$URL" --output "$TMP_DIR/$ASSET" ||
   fail "Could not download $ASSET. Confirm that the latest GitHub Release includes this asset."

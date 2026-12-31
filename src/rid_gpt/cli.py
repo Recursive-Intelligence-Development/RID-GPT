@@ -32,6 +32,8 @@ def prepare_corpus_main(argv=None):
         records, args.validation_fraction, args.seed,
     )
     destination = Path(args.output_dir)
+    if (destination / "manifest.json").exists() or (destination / "train.jsonl").exists() or (destination / "validation.jsonl").exists():
+        parser.error("output directory already contains a prepared corpus")
     destination.mkdir(parents=True, exist_ok=True)
     outputs = {}
     for name, subset in (("train.jsonl", train_records), ("validation.jsonl", validation_records)):
@@ -75,6 +77,8 @@ def train_main(argv=None):
     args = parser.parse_args(argv)
     if args.checkpoint_every <= 0:
         parser.error("--checkpoint-every must be positive")
+    if args.steps <= 0 or args.batch_size <= 0 or args.evaluation_batches <= 0:
+        parser.error("--steps, --batch-size and --evaluation-batches must be positive")
 
     corpus_path = Path(args.text)
     corpus_bytes = corpus_path.read_bytes()

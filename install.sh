@@ -52,7 +52,7 @@ for command_name in RIDGPT ridgpt rid-gpt; do
 done
 
 PATH_LINE='export PATH="$HOME/.local/bin:$PATH"'
-for startup_file in "$HOME/.profile" "$HOME/.zprofile"; do
+for startup_file in "$HOME/.profile" "$HOME/.bashrc" "$HOME/.zprofile"; do
   if [ -f "$startup_file" ] && grep -Fq "$PATH_LINE" "$startup_file"; then
     continue
   fi

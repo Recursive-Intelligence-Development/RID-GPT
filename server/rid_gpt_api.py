@@ -26,10 +26,10 @@ load_error = None
 inference_lock = Lock()
 
 app = FastAPI(title="RID-GPT API", version="0.1.0")
-origins = [item.strip() for item in os.environ.get("RID_GPT_ALLOWED_ORIGINS", "*").split(",") if item.strip()]
+origins = [item.strip() for item in os.environ.get("RID_GPT_ALLOWED_ORIGINS", "").split(",") if item.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins or ["*"],
+    allow_origins=origins,
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Content-Type"],

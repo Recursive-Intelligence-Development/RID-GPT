@@ -211,7 +211,7 @@ def chat_main():
         top_k=args.top_k,
     )
     mode = "trained RID-GPT model + web evidence" if model else "Tavily web-answer bootstrap"
-    if not chatbot.provider.api_key and model is None:\n        print("RID-GPT is ready. Web search needs TAVILY_API_KEY; local generation needs --checkpoint.")\n    elif not chatbot.provider.api_key:\n        print("RID-GPT local checkpoint mode. Web search is disabled until TAVILY_API_KEY is configured.")\n    else:\n        print(f"RID-GPT ({mode}).")\n    print("Commands: /help, /clear, /exit")
+    if not getattr(chatbot.provider, "api_key", None) and model is None:\n        print("RID-GPT is ready. Web search needs TAVILY_API_KEY; local generation needs --checkpoint.")\n    elif not getattr(chatbot.provider, "api_key", None):\n        print("RID-GPT local checkpoint mode. Web search is disabled until TAVILY_API_KEY is configured.")\n    else:\n        print(f"RID-GPT ({mode}).")\n    print("Commands: /help, /clear, /exit")
     while True:
         try:
             question = input("\nYou> ").strip()

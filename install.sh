@@ -51,15 +51,19 @@ for command_name in RIDGPT ridgpt rid-gpt; do
   ln -sfn "$VENV/bin/$command_name" "$BIN_DIR/$command_name"
 done
 
+PATH_LINE='export PATH="$HOME/.local/bin:$PATH"'
+for startup_file in "$HOME/.profile" "$HOME/.zprofile"; do
+  if [ -f "$startup_file" ] && grep -Fq "$PATH_LINE" "$startup_file"; then
+    continue
+  fi
+  printf '\n# Added by RID-GPT installer\n%s\n' "$PATH_LINE" >> "$startup_file"
+done
+
 case ":$PATH:" in
   *":$BIN_DIR:"*) ;;
-  *)
-    printf '\nAdd RID-GPT to PATH for future shells:\n  export PATH="%s:$PATH"\n' "$BIN_DIR"
-    ;;
+  *) export PATH="$BIN_DIR:$PATH" ;;
 esac
 
 printf '\nRID-GPT installation completed.\n'
-printf 'Run: %s\n' "$BIN_DIR/RIDGPT"
-if ! command -v RIDGPT >/dev/null 2>&1; then
-  printf 'Your current shell does not yet include %s in PATH. Add it as shown above.\n' "$BIN_DIR"
-fi
+printf 'Run: RIDGPT\n'
+printf 'Restart your terminal if the command is not yet found in new shells.\n'

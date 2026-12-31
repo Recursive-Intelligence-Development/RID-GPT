@@ -45,7 +45,7 @@ def prepare_corpus_main(argv=None):
         outputs[name] = {"records": len(subset), "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
     manifest = {
         "format": "rid-gpt-corpus-manifest-v1", "source": str(args.input),
-        **stats, "seed": args.seed, "validation_fraction": args.validation_fraction,
+        **stats, "seed": args.seed, "validation_fraction": None if args.validation_text else args.validation_fraction,
         "outputs": outputs,
     }
     manifest_path = destination / "manifest.json"
@@ -57,6 +57,7 @@ def train_main(argv=None):
     parser = argparse.ArgumentParser(description="Train or resume a RID-GPT model")
     parser.add_argument("--text", required=True, help="UTF-8 text corpus or conversation JSONL")
     parser.add_argument("--data-format", choices=("text", "conversations"), default="text")
+    parser.add_argument("--validation-text", help="Optional separate held-out text or conversation JSONL file")
     parser.add_argument("--checkpoint", default="checkpoints/rid-gpt.training.json")
     parser.add_argument("--run-dir", help="Run directory; defaults to runs/<corpus-hash-prefix>-seed<seed>")
     parser.add_argument("--resume", action="store_true", help="Resume model, Adam moments and global step")
@@ -77,19 +78,40 @@ def train_main(argv=None):
 
     corpus_path = Path(args.text)
     corpus_bytes = corpus_path.read_bytes()
+    validation_source_bytes = Path(args.validation_text).read_bytes() if args.validation_text else b""
+    if args.validation_text and validation_source_bytes == corpus_bytes:
+        parser.error("training and validation files must not contain identical bytes")
+    identity_bytes = (
+        corpus_bytes + b"\\0" + validation_source_bytes
+        if args.validation_text else corpus_bytes
+    )
     tokenizer = ByteTokenizer()
     training_mask = validation_mask = None
     corpus_stats = {}
     if args.data_format == "text":
         corpus_text = corpus_bytes.decode("utf-8")
-        training_text, validation_text = split_text(corpus_text, args.validation_fraction)
+        if args.validation_text:
+            training_text = corpus_text
+            validation_text = validation_source_bytes.decode("utf-8")
+        else:
+            training_text, validation_text = split_text(corpus_text, args.validation_fraction)
     else:
-        records, corpus_stats = load_conversation_jsonl(corpus_path)
-        train_records, validation_records = split_conversations(
-            records, args.validation_fraction, args.seed,
+        records, training_stats = load_conversation_jsonl(
+            corpus_path, require_multiple=not bool(args.validation_text),
         )
+        if args.validation_text:
+            validation_records, validation_stats = load_conversation_jsonl(
+                args.validation_text, require_multiple=False,
+            )
+            train_records = records
+        else:
+            train_records, validation_records = split_conversations(
+                records, args.validation_fraction, args.seed,
+            )
+            validation_stats = {}
         training_text, training_mask = encode_conversations(train_records)
         validation_text, validation_mask = encode_conversations(validation_records)
+        corpus_stats = {"training": training_stats, "validation": validation_stats}
     config = GPTConfig(
         context_length=args.context_length, model_dim=args.model_dim,
         heads=args.heads, layers=args.layers, feedforward_dim=args.model_dim * 2, seed=args.seed,
@@ -103,7 +125,7 @@ def train_main(argv=None):
         "validation_fraction": args.validation_fraction,
         "evaluation_batches": args.evaluation_batches, "data_format": args.data_format,
     }
-    run_dir = args.run_dir or f"runs/{hashlib.sha256(corpus_bytes).hexdigest()[:12]}-seed{args.seed}"
+    run_dir = args.run_dir or f"runs/{hashlib.sha256(identity_bytes).hexdigest()[:12]}-seed{args.seed}"
     if args.resume:
         model, optimizer, start_step, saved_metadata = load_training_checkpoint(args.checkpoint)
         if model.config.to_dict() != config.to_dict():
@@ -111,7 +133,7 @@ def train_main(argv=None):
         if (
             saved_metadata.get("hyperparameters") != hyperparameters
             or saved_metadata.get("seed") != args.seed
-            or saved_metadata.get("corpus_sha256") != hashlib.sha256(corpus_bytes).hexdigest()
+            or saved_metadata.get("corpus_sha256") != hashlib.sha256(identity_bytes).hexdigest()
             or saved_metadata.get("training_bytes") != len(tokenizer.encode(training_text))
             or saved_metadata.get("validation_bytes") != len(tokenizer.encode(validation_text))
         ):
@@ -122,7 +144,7 @@ def train_main(argv=None):
         optimizer = Adam(model.parameters(), learning_rate=args.learning_rate)
         start_step = 0
     metadata = {
-        "corpus_sha256": hashlib.sha256(corpus_bytes).hexdigest(),
+        "corpus_sha256": hashlib.sha256(identity_bytes).hexdigest(),
         "training_bytes": len(tokenizer.encode(training_text)),
         "validation_bytes": len(tokenizer.encode(validation_text)),
         "config": config.to_dict(),
@@ -130,13 +152,14 @@ def train_main(argv=None):
         "seed": args.seed, "data_format": args.data_format, "corpus_stats": corpus_stats,
     }
     run = TrainingRun(
-        run_dir, corpus_bytes=corpus_bytes, config=config.to_dict(),
+        run_dir, corpus_bytes=identity_bytes, config=config.to_dict(),
         hyperparameters=hyperparameters, seed=args.seed, resume=args.resume,
         details={
             "data_format": args.data_format,
             "training_bytes": len(tokenizer.encode(training_text)),
             "validation_bytes": len(tokenizer.encode(validation_text)),
             "corpus_stats": corpus_stats,
+            "validation_source_sha256": hashlib.sha256(validation_source_bytes).hexdigest() if args.validation_text else None,
         },
     )
     if args.resume:

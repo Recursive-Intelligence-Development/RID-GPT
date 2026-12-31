@@ -11,3 +11,15 @@ footer{max-width:1180px;margin:auto;padding:20px 36px 25px;display:flex;align-it
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 
 .local-note{display:flex;align-items:center;gap:9px;margin:16px 0 0;color:#9ab4ce;font:9px var(--mono);letter-spacing:1px}.local-note .live-dot{flex:0 0 6px}
+
+.about-section{padding:64px 0 58px;border-bottom:1px solid var(--line)}
+.about-intro{max-width:760px}
+.about-intro h2{margin:10px 0 14px;font-size:clamp(28px,3.8vw,43px);line-height:1.12;letter-spacing:-1.8px}
+.about-intro>p:last-child{max-width:720px;margin:0;color:var(--muted);font-size:13px;line-height:1.9}
+.about-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin-top:28px}
+.about-card{min-height:180px;padding:19px;border:1px solid #2a4059;border-radius:7px;background:linear-gradient(145deg,#101e2e,#0a1420)}
+.about-number{color:var(--cyan);font:10px var(--mono);letter-spacing:1px}
+.about-card h3{margin:17px 0 8px;font-size:15px;letter-spacing:-.3px}
+.about-card p{margin:0;color:#aebed0;font-size:11px;line-height:1.85}
+.about-card strong{color:#e9f6ff}
+@media(max-width:760px){.about-section{padding:40px 0}.about-grid{grid-template-columns:1fr;gap:10px;margin-top:20px}.about-card{min-height:0;padding:17px}.about-card h3{margin-top:12px}}

@@ -81,7 +81,7 @@ jobs:
         run: |
           rid-gpt-evaluate --checkpoint artifacts/alice-baseline.json \
             --prompts experiments/prompts.json \
-            --output artifacts/alice-generated-samples.json --tokens 120 \
+            --output artifacts/alice-generated-samples.json --tokens 120
 
       - name: Reject degenerate generated text
         working-directory: source

@@ -16,7 +16,7 @@ python -m pip install -e ".[dev]"
 ```
 
 The install exposes one unified command, `rid-gpt`, alongside the focused compatibility commands `rid-gpt-train`, `rid-gpt-generate`, and `rid-gpt-chat`.
-\nThe editable install above is for contributors working from a checkout. After the first approved public package release, end users will install RID-GPT in an isolated environment with:
+The editable install above is for contributors working from a checkout. After the first approved public package release, end users will install RID-GPT in an isolated environment with:
 
 ```bash
 python -m pip install --upgrade rid-gpt

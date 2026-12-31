@@ -55,6 +55,15 @@ jobs:
         working-directory: source
         run: python -m pip install --upgrade pip && python -m pip install -e ".[dev]"
 
+      - name: Validate Linux installer syntax
+        run: bash -n source/scripts/install.sh
+
+      - name: Build source distribution
+        working-directory: source
+        run: |
+          python -m pip install --upgrade build
+          python -m build --sdist
+
       - name: Check website JavaScript syntax
         working-directory: source
         run: node --check web/scripts.js
@@ -62,3 +71,24 @@ jobs:
       - name: Run tests
         working-directory: source
         run: python -m pytest
+
+  windows-installer:
+    runs-on: windows-latest
+    steps:
+      - name: Download source archive
+        env:
+          SOURCE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://api.github.com/repos/${env:GITHUB_REPOSITORY}/tarball/${env:SOURCE_REF}" -OutFile source.tar.gz
+          New-Item -ItemType Directory source | Out-Null
+          tar -xzf source.tar.gz --strip-components=1 -C source
+      - name: Validate PowerShell installer syntax
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            "$PWD/source/scripts/install.ps1", [ref]$tokens, [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) { $errors | Format-List; exit 1 }

@@ -132,7 +132,7 @@ def train_main(argv=None):
         parser.error("validation portion must contain more bytes than --context-length")
     hyperparameters = {
         "batch_size": args.batch_size, "learning_rate": args.learning_rate,
-        "validation_fraction": args.validation_fraction,
+        "validation_fraction": None if args.validation_text else args.validation_fraction,
         "evaluation_batches": args.evaluation_batches, "data_format": args.data_format,
     }
     run_dir = args.run_dir or f"runs/{hashlib.sha256(identity_bytes).hexdigest()[:12]}-seed{args.seed}"

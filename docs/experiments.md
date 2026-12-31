@@ -11,11 +11,15 @@ When resuming, `--steps` means additional steps. Resume rejects a changed corpus
 
 ## Fixed-prompt generated-text evaluation
 
-`experiments/prompts.json` is the version-controlled prompt set. Generation uses deterministic greedy decoding. The evaluator saves every continuation with checkpoint and prompt hashes:
+`experiments/prompts.json` is the version-controlled prompt set. Generation uses deterministic greedy decoding by default. The evaluator saves every continuation with checkpoint and prompt hashes:
 
 `rid-gpt-evaluate --checkpoint checkpoints/run-a.json --prompts experiments/prompts.json --output evaluation/run-a-samples.json`
 
-The report records the decoding strategy, temperature, top-k value, seed, distinct-1/distinct-2, repeated 4-gram fraction, and byte entropy. These are diagnostics for diversity and repetition, not semantic quality scores. Complete the human review checklist for relevance, readability, coherence, repetition, and factual support.
+The report records the decoding strategy, temperature, top-k value, seed, distinct-1/distinct-2, repeated 4-gram fraction, and byte entropy. These are diagnostics for diversity and repetition, not semantic quality scores.
+
+## Human-reviewed acceptance
+
+Automated checks only detect empty output, near-zero byte diversity, and severe n-gram repetition. They do not qualify language quality. A release candidate must follow [the human generation-quality acceptance protocol](generation-quality-acceptance.md), use at least 10 samples and two independent reviewers, and meet the documented scoring thresholds. Record each review using `experiments/human-review-template.json`. Do not mark a checkpoint accepted from training loss or perplexity alone.
 
 ## Comparing experiments
 
@@ -25,4 +29,4 @@ Only compare validation loss/perplexity directly when corpus hashes match. For c
 
 ## Public-domain benchmark
 
-The GitHub Actions `public-domain-experiment` workflow downloads Project Gutenberg eBook 11 (*Alice's Adventures in Wonderland*), validates the Gutenberg boundary markers, trains the compact baseline, evaluates the fixed prompts, and uploads the corpus, checkpoint, report, and generated samples as an artifact. The corpus hash is recorded in the report. Project Gutenberg public-domain status is jurisdiction-dependent; the workflow is a reproducible benchmark, not a general redistribution claim.
+The GitHub Actions `public-domain-experiment` workflow downloads Project Gutenberg eBook 11 (*Alice's Adventures in Wonderland*), validates the Gutenberg boundary markers, trains the compact baseline, evaluates fixed prompts, and uploads the corpus, checkpoint, report, generated samples, and human-review template as an artifact. The corpus hash is recorded in the report. Project Gutenberg public-domain status is jurisdiction-dependent; the workflow is a reproducible benchmark, not a general redistribution claim.

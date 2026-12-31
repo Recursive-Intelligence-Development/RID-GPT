@@ -83,7 +83,7 @@ jobs:
             --prompts experiments/prompts.json \
             --output artifacts/alice-generated-samples.json --tokens 120
 
-      - name: Reject degenerate generated text
+      - name: Run automated degeneracy checks (not a language-quality gate)
         working-directory: source
         run: |
           python - <<'PY'
@@ -92,7 +92,7 @@ jobs:
           report = json.loads(Path("artifacts/alice-generated-samples.json").read_text(encoding="utf-8"))
           samples = report.get("samples", [])
           if not samples:
-              raise SystemExit("generation quality gate failed: no samples were produced")
+              raise SystemExit("automated generation checks failed: no samples were produced")
           failures = []
           for index, sample in enumerate(samples, 1):
               generated = sample.get("generated_text", "")
@@ -105,11 +105,11 @@ jobs:
                   failures.append(f"sample {index}: near-zero byte diversity")
               print(f"sample {index}: {generated[:180]!r} metrics={metrics}")
           if failures:
-              raise SystemExit("generation quality gate failed:\n" + "\n".join(failures))
-          print(f"generation quality gate passed for {len(samples)} samples")
+              raise SystemExit("automated generation checks failed:\n" + "\n".join(failures))
+          print(f"automated degeneracy checks passed for {len(samples)} samples; human review is still required")
           PY
 
-      - name: Upload reproducible experiment artifacts
+      - name: Upload reproducible experiment and human-review artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -119,5 +119,7 @@ jobs:
             source/artifacts/alice-baseline.json
             source/artifacts/alice-baseline.json.training.json
             source/artifacts/alice-generated-samples.json
+            source/experiments/human-review-template.json
+            source/docs/generation-quality-acceptance.md
           if-no-files-found: error
           retention-days: 30

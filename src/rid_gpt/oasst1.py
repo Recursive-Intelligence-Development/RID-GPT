@@ -70,14 +70,15 @@ def _best_path(rows: list[dict]) -> list[dict]:
             for child in sorted(descendants, key=_rank_key)
         ]
         # Prefer the most complete dialogue; rank and IDs make ties deterministic.
-        return max(
+        best_descendant = max(
             candidates,
             key=lambda path: (
                 len(path),
                 -sum((item.get("rank") if isinstance(item.get("rank"), int) else 10**6) for item in path),
                 tuple(item["message_id"] for item in path),
             ),
-        ) if candidates else [node]
+        )
+        return [node] + best_descendant
 
     if not roots:
         return []

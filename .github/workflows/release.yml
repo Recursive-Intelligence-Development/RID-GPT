@@ -1,0 +1,58 @@
+name: RID-GPT Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download tagged source archive
+        env:
+          SOURCE_REF: ${{ github.ref_name }}
+        run: |
+          curl --fail --location --silent --show-error \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${SOURCE_REF}" \
+            --output source.tar.gz
+          mkdir source
+          tar -xzf source.tar.gz --strip-components=1 -C source
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify tag matches package version
+        working-directory: source
+        shell: bash
+        run: |
+          VERSION="$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          if [[ "${GITHUB_REF_NAME}" != "v${VERSION}" ]]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match package version ${VERSION}" >&2
+            exit 1
+          fi
+
+      - name: Build source distribution and installer assets
+        working-directory: source
+        run: |
+          python -m pip install --upgrade build
+          python -m build --sdist
+          cp scripts/install.sh dist/install.sh
+          cp scripts/install.ps1 dist/install.ps1
+          cd dist
+          sha256sum rid_gpt-0.1.0.tar.gz install.sh install.ps1 > SHA256SUMS
+
+      - name: Create GitHub Release and upload installer assets
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            source/dist/rid_gpt-0.1.0.tar.gz
+            source/dist/install.sh
+            source/dist/install.ps1

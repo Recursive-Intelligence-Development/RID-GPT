@@ -62,7 +62,7 @@ rid-gpt-evaluate --checkpoint checkpoints/run-a.json \
   --prompts experiments/prompts.json --output evaluation/run-a-samples.json
 ```
 
-Metrics include distinct-1/distinct-2, repeated 4-gram fraction, and byte entropy. They diagnose diversity and repetition; they do not measure semantic quality or factuality. Each report includes a human review checklist.
+Metrics include distinct-1/distinct-2, repeated 4-gram fraction, and byte entropy. They diagnose diversity and repetition; they do not measure semantic quality or factuality. Each report includes a human review checklist. **A passing automated degeneracy check is not a language-quality pass.** Release acceptance requires two independent human reviewers and the thresholds in [the generation-quality acceptance protocol](docs/generation-quality-acceptance.md); record scores using [the review template](experiments/human-review-template.json).
 
 ## Compare experiments
 

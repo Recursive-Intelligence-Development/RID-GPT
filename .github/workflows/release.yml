@@ -33,7 +33,6 @@ jobs:
           python -m build --sdist
           cp scripts/install.sh dist/install.sh
           cp scripts/install.ps1 dist/install.ps1
-          mv dist/rid_gpt-*.tar.gz dist/rid_gpt-0.1.0.tar.gz
       - name: Create GitHub Release and upload installer assets
         uses: softprops/action-gh-release@v2
         with:

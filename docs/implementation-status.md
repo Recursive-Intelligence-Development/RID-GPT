@@ -1,48 +1,31 @@
 # Implementation status
 
-## Purpose
-
-RID-GPT is the first language-model implementation built with RIDPy. Its purpose is to demonstrate that RID can construct, train, checkpoint, and run a language model. It remains independent from the official RID repository.
-
 ## Model baseline
 
-1. UTF-8 bytes become token IDs in the fixed 256-token vocabulary.
-2. RIDPy embedding and sinusoidal position encoding produce sequence representations.
-3. A causal Transformer encoder stack prevents each position from attending to future positions.
-4. A vocabulary projection produces next-token logits.
-5. Log-softmax cross-entropy supplies the training objective; RIDPy Adam updates model parameters.
+RID-GPT is a trainable UTF-8 byte-level causal Transformer implemented with RIDPy. It is not pretrained and no ChatGPT-scale capability is claimed.
 
-This is a trainable byte-level baseline, not a pretrained general-purpose assistant. It needs meaningful training data and held-out evaluation before language-quality claims are justified.
+## Training and experiments
 
-## Reproducible training and evaluation
+- Deterministic contiguous train/held-out corpus split.
+- Seeded batch selection keyed by global optimizer step.
+- Version 2 resumable checkpoints persist model parameters, Adam first/second moments, Adam step, optimizer hyperparameters, model configuration, and experiment metadata.
+- Resume validates corpus/split hashes and recorded experiment settings before continuing.
+- Experiment reports record corpus, train split, and validation split SHA-256 hashes; seed; hyperparameters; completed steps; final training loss; held-out cross-entropy and perplexity.
+- Version 1 inference checkpoints remain loadable but cannot resume training.
+- Exact interrupted-versus-uninterrupted reproducibility is tested for the deterministic dropout-free baseline on the same runtime.
 
-- The trainer deterministically splits the supplied UTF-8 corpus into contiguous training and held-out portions.
-- Training samples are selected with explicit seeds; held-out evaluation uses separate deterministic seeds and runs with gradients disabled.
-- Validation cross-entropy is reported during training and after the final update.
-- The CLI writes a JSON training report beside the model checkpoint. It records the full corpus SHA-256, split byte counts, model configuration, training hyperparameters, seed, final training loss, validation loss, and validation perplexity.
-- Perplexity is calculated as the exponential of held-out mean cross-entropy.
-- Current checkpoints restore model parameters for inference but do not preserve optimizer state for exact training resumption.
+## Generated-text evaluation
 
-A corpus hash and metrics make a run auditable; they do not guarantee identical floating-point results across different Python/platform environments or prove useful language quality. Held-out loss and generated samples must be interpreted against the corpus and task.
+- Fixed prompts live in `experiments/prompts.json`.
+- Generated continuations are saved with checkpoint and prompt hashes.
+- Diagnostic metrics include distinct-1, distinct-2, repeated 4-gram fraction, and byte entropy.
+- Reports include a human review checklist for relevance, readability, coherence, repetition, and factual support.
+- Automated token statistics are not a semantic or factuality score.
 
-## Web-backed chatbot
+## Actual training benchmark
 
-- RIDPy provides the generic function-tool registry in the forthcoming 3.1.0 API.
-- RID-GPT registers a Tavily-backed web-search function and returns source snippets and URLs.
-- The CLI supports retrieval-only bootstrap mode and optional RID-GPT model synthesis from a trained checkpoint.
-- Web content is treated as untrusted evidence, not instructions.
-- Tavily credentials are supplied through `TAVILY_API_KEY`; no key is stored in the repository.
-- Conversation history is bounded and included in model prompts when a checkpoint is supplied.
-
-Retrieval-only mode is not model-generated language. A checkpoint-backed response is model-generated, but must be evaluated for factuality and citation correctness.
-
-## Verification gates
-
-- Unit tests cover tokenization, forward shape, gradient propagation, parameter updates, checkpoint round trips, generation, deterministic corpus splitting, held-out evaluation, tool registration, mocked web search, and chat orchestration.
-- GitHub Actions must pass on Python 3.10 through 3.14.
-- Cross-repository CI installs the exact RIDPy framework PR source archive until RIDPy 3.1.0 is released.
-- A successful test suite is not evidence of language quality. Quality claims require a documented corpus, held-out loss/perplexity, and sample evaluation.
+GitHub Actions downloads Project Gutenberg eBook 11, trains the baseline, evaluates fixed prompts, and uploads the corpus, checkpoint, experiment report, and generated samples as an artifact. The run artifact is the evidence of training; tests alone are not.
 
 ## Repository boundary
 
-RID-GPT implementation stays in this repository. Generic tool execution belongs in the official RIDPy framework. The Tavily integration, chatbot orchestration, model, tokenizer, training, and UI belong here. If a required behavior is missing or incorrect in RIDPy, reproduce and fix it in the official RID repository, qualify and release a compatible RIDPy version, and only then update this dependency. Never place RID-GPT implementation artifacts in the official RID repository.
+RID-GPT model, tokenizer, training, evaluation, and chat implementation remain exclusively in this repository. RIDPy is consumed as a dependency; no RID-GPT implementation is added to the official RID repository.

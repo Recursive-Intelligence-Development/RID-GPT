@@ -1,25 +1,30 @@
-"""Command-line entry points."""
+"""Command-line entry points for training, generation, and evaluation."""
 
 import argparse
 import hashlib
 import json
 from pathlib import Path
 
-from .checkpoint import load_checkpoint, save_checkpoint
+from .checkpoint import load_checkpoint, load_training_checkpoint, save_checkpoint
 from .config import GPTConfig
 from .data import split_text
 from .evaluation import evaluate, perplexity
 from .generation import generate
 from .model import GPTLanguageModel
+from .text_evaluation import evaluate_prompts
 from .tokenizer import ByteTokenizer
 from .training import train
 
 
+def _sha256(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
 def train_main():
-    parser = argparse.ArgumentParser(description="Train and evaluate a small RID-GPT language model")
-    parser.add_argument("--text", required=True, help="UTF-8 corpus file; split contiguously into train and validation")
+    parser = argparse.ArgumentParser(description="Train or resume a RID-GPT experiment")
+    parser.add_argument("--text", required=True, help="UTF-8 corpus file")
     parser.add_argument("--checkpoint", default="checkpoints/rid-gpt.json")
-    parser.add_argument("--steps", type=int, default=100)
+    parser.add_argument("--steps", type=int, default=100, help="Additional steps to run")
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--context-length", type=int, default=32)
     parser.add_argument("--model-dim", type=int, default=32)
@@ -29,10 +34,11 @@ def train_main():
     parser.add_argument("--validation-fraction", type=float, default=0.1)
     parser.add_argument("--evaluation-batches", type=int, default=8)
     parser.add_argument("--seed", type=int, default=17)
+    parser.add_argument("--experiment-name", default="baseline")
+    parser.add_argument("--resume", action="store_true", help="Resume model and Adam state from --checkpoint")
     args = parser.parse_args()
 
-    corpus_path = Path(args.text)
-    corpus_text = corpus_path.read_text(encoding="utf-8")
+    corpus_text = Path(args.text).read_text(encoding="utf-8")
     training_text, validation_text = split_text(corpus_text, args.validation_fraction)
     config = GPTConfig(
         context_length=args.context_length, model_dim=args.model_dim,
@@ -40,43 +46,83 @@ def train_main():
         feedforward_dim=args.model_dim * 2, seed=args.seed,
     )
     tokenizer = ByteTokenizer()
-    if len(tokenizer.encode(training_text)) <= config.context_length:
-        parser.error("training portion must contain more bytes than --context-length")
-    if len(tokenizer.encode(validation_text)) <= config.context_length:
-        parser.error("validation portion must contain more bytes than --context-length")
+    if min(len(tokenizer.encode(training_text)), len(tokenizer.encode(validation_text))) <= config.context_length:
+        parser.error("training and validation splits must both exceed --context-length")
+    corpus_hash = _sha256(corpus_text)
+    training_hash = _sha256(training_text)
+    validation_hash = _sha256(validation_text)
+    optimizer = None
+    start_step = 0
 
-    model = GPTLanguageModel(config)
-    history = train(
+    if args.resume:
+        try:
+            model, optimizer, state = load_training_checkpoint(args.checkpoint)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            parser.error(f"cannot resume checkpoint: {exc}")
+        expected = {
+            "corpus_sha256": corpus_hash,
+            "training_sha256": training_hash,
+            "validation_sha256": validation_hash,
+            "seed": args.seed,
+            "batch_size": args.batch_size,
+            "validation_fraction": args.validation_fraction,
+            "evaluation_batches": args.evaluation_batches,
+            "experiment_name": args.experiment_name,
+        }
+        if model.config.to_dict() != config.to_dict():
+            parser.error("resume model configuration differs from checkpoint")
+        for key, value in expected.items():
+            if state.get(key) != value:
+                parser.error(f"resume {key} differs from checkpoint; use the original experiment settings")
+        if optimizer.learning_rate != args.learning_rate:
+            parser.error("resume learning rate differs from checkpoint")
+        start_step = optimizer.step_count
+    else:
+        model = GPTLanguageModel(config)
+
+    history, optimizer = train(
         model, training_text, steps=args.steps, batch_size=args.batch_size,
         learning_rate=args.learning_rate, seed=args.seed,
         validation_text=validation_text, evaluation_batches=args.evaluation_batches,
+        optimizer=optimizer, start_step=start_step,
     )
     validation_loss = evaluate(
         model, validation_text, batch_size=args.batch_size,
         batches=args.evaluation_batches, seed=args.seed + 10_000,
     )
-    save_checkpoint(model, args.checkpoint)
+    total_steps = optimizer.step_count
+    state = {
+        "experiment_name": args.experiment_name,
+        "corpus_sha256": corpus_hash,
+        "training_sha256": training_hash,
+        "validation_sha256": validation_hash,
+        "seed": args.seed,
+        "batch_size": args.batch_size,
+        "validation_fraction": args.validation_fraction,
+        "evaluation_batches": args.evaluation_batches,
+        "steps_completed": total_steps,
+        "learning_rate": args.learning_rate,
+    }
+    save_checkpoint(model, args.checkpoint, optimizer=optimizer, training_state=state)
     report = {
-        "format": "rid-gpt-training-report-v1",
-        "corpus_sha256": hashlib.sha256(corpus_text.encode("utf-8")).hexdigest(),
+        "format": "rid-gpt-experiment-report-v2",
+        **state,
         "training_bytes": len(tokenizer.encode(training_text)),
         "validation_bytes": len(tokenizer.encode(validation_text)),
         "config": config.to_dict(),
-        "steps": args.steps,
-        "batch_size": args.batch_size,
-        "learning_rate": args.learning_rate,
-        "validation_fraction": args.validation_fraction,
-        "evaluation_batches": args.evaluation_batches,
-        "seed": args.seed,
+        "steps_this_run": args.steps,
         "final_training_loss": history[-1],
         "validation_loss": validation_loss,
         "validation_perplexity": perplexity(validation_loss),
+        "checkpoint": str(args.checkpoint),
+        "resume": args.resume,
     }
     report_path = Path(args.checkpoint).with_suffix(Path(args.checkpoint).suffix + ".training.json")
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    print(f"saved checkpoint: {args.checkpoint}")
-    print(f"saved training report: {report_path}")
+    print(f"experiment={args.experiment_name} steps_completed={total_steps}")
+    print(f"saved resumable checkpoint: {args.checkpoint}")
+    print(f"saved experiment report: {report_path}")
     print(f"held-out loss={validation_loss:.6f} perplexity={perplexity(validation_loss):.4f}")
 
 
@@ -88,9 +134,68 @@ def generate_main():
     args = parser.parse_args()
     model = load_checkpoint(args.checkpoint)
     tokenizer = ByteTokenizer()
-    prompt_ids = tokenizer.encode(args.prompt)
-    output = generate(model, prompt_ids, args.tokens)
+    output = generate(model, tokenizer.encode(args.prompt), args.tokens)
     print(tokenizer.decode(output))
+
+
+def evaluate_main():
+    parser = argparse.ArgumentParser(description="Evaluate generated RID-GPT continuations")
+    parser.add_argument("--checkpoint", required=True)
+    parser.add_argument("--prompts", required=True, help="JSON file containing a fixed list of prompts")
+    parser.add_argument("--output", default="evaluation/generated-samples.json")
+    parser.add_argument("--tokens", type=int, default=160)
+    parser.add_argument("--temperature", type=float, default=0.8)
+    parser.add_argument("--top-k", type=int, default=40)
+    parser.add_argument("--seed", type=int, default=17)
+    args = parser.parse_args()
+    prompts = json.loads(Path(args.prompts).read_text(encoding="utf-8"))
+    result = evaluate_prompts(
+        load_checkpoint(args.checkpoint), prompts, max_new_tokens=args.tokens,
+        temperature=args.temperature, top_k=args.top_k, seed=args.seed,
+    )
+    result["checkpoint_sha256"] = hashlib.sha256(Path(args.checkpoint).read_bytes()).hexdigest()
+    result["prompts_sha256"] = _sha256(json.dumps(prompts, ensure_ascii=False, separators=(",", ":")))
+    destination = Path(args.output)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(json.dumps(result, indent=2, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
+    print(f"saved generated samples and diagnostics: {destination}")
+    print("Automated metrics are diagnostics; complete the included human review checklist.")
+
+
+def compare_main():
+    parser = argparse.ArgumentParser(description="Compare held-out results from RID-GPT experiment reports")
+    parser.add_argument("reports", nargs="+", help="One or more *.training.json experiment reports")
+    parser.add_argument("--output", default="evaluation/experiment-comparison.json")
+    args = parser.parse_args()
+    experiments = []
+    for report_path in args.reports:
+        report = json.loads(Path(report_path).read_text(encoding="utf-8"))
+        experiments.append({
+            "name": report.get("experiment_name", Path(report_path).stem),
+            "corpus_sha256": report.get("corpus_sha256"),
+            "seed": report.get("seed"),
+            "steps_completed": report.get("steps_completed"),
+            "validation_loss": report.get("validation_loss"),
+            "validation_perplexity": report.get("validation_perplexity"),
+            "report": str(report_path),
+        })
+    experiments.sort(key=lambda item: (
+        float("inf") if item["validation_loss"] is None else item["validation_loss"]
+    ))
+    output = {
+        "format": "rid-gpt-experiment-comparison-v1",
+        "ranking_basis": "lowest held-out cross-entropy; compare only matching corpus hashes",
+        "experiments": experiments,
+        "comparable_groups": {},
+    }
+    for item in experiments:
+        output["comparable_groups"].setdefault(item["corpus_sha256"], []).append(item["name"])
+    destination = Path(args.output)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(json.dumps(output, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(f"saved comparison: {destination}")
+    for item in experiments:
+        print(f"{item['name']}: validation_loss={item['validation_loss']} perplexity={item['validation_perplexity']}")
 
 
 def chat_main():
@@ -98,31 +203,21 @@ def chat_main():
     from .chat import RIDChatbot
     from .web_search import TavilySearchProvider, WebSearchError
 
-    parser = argparse.ArgumentParser(
-        description="Chat with RID-GPT using current web search results"
-    )
-    parser.add_argument(
-        "--checkpoint",
-        help="Optional trained RID-GPT checkpoint for model-generated answers",
-    )
+    parser = argparse.ArgumentParser(description="Chat with RID-GPT using current web search results")
+    parser.add_argument("--checkpoint", help="Optional trained RID-GPT checkpoint")
     parser.add_argument("--max-results", type=int, default=5)
     parser.add_argument("--max-new-tokens", type=int, default=160)
+    parser.add_argument("--temperature", type=float, default=0.8)
+    parser.add_argument("--top-k", type=int, default=40)
     args = parser.parse_args()
-
-    if args.checkpoint:
-        model = load_checkpoint(args.checkpoint)
-    else:
-        model = None
-
+    model = load_checkpoint(args.checkpoint) if args.checkpoint else None
     chatbot = RIDChatbot(
-        TavilySearchProvider(),
-        model=model,
-        max_results=args.max_results,
-        max_new_tokens=args.max_new_tokens,
+        TavilySearchProvider(), model=model, max_results=args.max_results,
+        max_new_tokens=args.max_new_tokens, temperature=args.temperature,
+        top_k=args.top_k,
     )
     mode = "trained RID-GPT model + web evidence" if model else "Tavily web-answer bootstrap"
     print(f"RID-GPT ({mode}). Ask a question; enter /exit to quit.")
-
     while True:
         try:
             question = input("\nYou> ").strip()
@@ -139,13 +234,10 @@ def chat_main():
         except WebSearchError as exc:
             print(f"RID-GPT search error: {exc}")
             continue
-        source_label = {
-            "rid-gpt": "RID-GPT model",
-            "tavily": "Tavily web answer",
-            "retrieval": "retrieved source excerpts",
-            "none": "no supporting evidence",
-        }.get(response.answer_source, response.answer_source)
-        print(f"\nRID-GPT ({source_label})> {response.answer}")
+        label = {"rid-gpt": "RID-GPT model", "tavily": "Tavily web answer",
+                 "retrieval": "retrieved source excerpts", "none": "no supporting evidence"}.get(
+                     response.answer_source, response.answer_source)
+        print(f"\nRID-GPT ({label})> {response.answer}")
         if response.sources:
             print("\nSources:")
             for index, source in enumerate(response.sources, 1):

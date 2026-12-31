@@ -9,7 +9,7 @@ description = "A trainable autoregressive language model built on RIDPy"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "Apache-2.0" }
-dependencies = ["ridpy>=3.1.0,<4.0.0"]
+dependencies = ["ridpy>=3.0.0,<4.0.0"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
@@ -18,6 +18,8 @@ dev = ["pytest>=8"]
 rid-gpt-train = "rid_gpt.cli:train_main"
 rid-gpt-generate = "rid_gpt.cli:generate_main"
 rid-gpt-chat = "rid_gpt.cli:chat_main"
+rid-gpt-evaluate = "rid_gpt.cli:evaluate_main"
+rid-gpt-compare = "rid_gpt.cli:compare_main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}

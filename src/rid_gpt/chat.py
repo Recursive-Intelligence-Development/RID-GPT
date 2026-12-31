@@ -9,7 +9,7 @@ import math
 from .generation import generate
 from .model import GPTLanguageModel
 from .tokenizer import ByteTokenizer
-from .web_search import TavilySearchProvider, WebSearchError
+from .web_search import TavilySearchProvider, WebSearchConfigurationError, WebSearchError
 
 
 @dataclass(frozen=True)
@@ -86,6 +86,25 @@ class RIDChatbot:
             context_budget = 400 - len(prefix) - len(suffix)
             if context_budget > 0:
                 search_query = prefix + context[-context_budget:] + suffix
+        if not self.provider.api_key:
+            if self.model is None:
+                raise WebSearchConfigurationError(
+                    "No web-search key or local checkpoint is configured. Set TAVILY_API_KEY "
+                    "for web-backed chat, or pass --checkpoint to use local RID-GPT generation."
+                )
+            local_prompt = self._build_local_prompt(question, self.history[-6:])
+            prompt_ids = self.tokenizer.encode(local_prompt)[-self.model.config.context_length:]
+            generated = generate(
+                self.model, prompt_ids, self.max_new_tokens,
+                temperature=self.temperature, top_k=self.top_k,
+                seed=17 + len(self.history),
+            )
+            answer = self.tokenizer.decode(generated[len(prompt_ids):]).strip()
+            if not answer:
+                answer = "The RID-GPT model did not generate a response."
+            self._remember(question, answer)
+            return ChatResponse(question, answer, (), True, "rid-gpt-local")
+
         try:
             provider_answer, raw_results = self.provider.search_with_answer(
                 search_query, max_results=self.max_results,
@@ -132,6 +151,21 @@ class RIDChatbot:
     def _remember(self, question: str, answer: str) -> None:
         self.history.append((question, answer))
         del self.history[:-12]
+
+    @staticmethod
+    def _build_local_prompt(
+        question: str,
+        history: list[tuple[str, str]] | None = None,
+    ) -> str:
+        prior_turns = "\\n".join(
+            f"User: {past_question}\\nRID-GPT: {past_answer}"
+            for past_question, past_answer in (history or [])
+        )
+        return (
+            "You are RID-GPT, a locally running language model. Answer clearly and concisely. "
+            "Do not claim to have searched the web or verified current facts. If you do not know, say so.\\n\\n"
+            f"Conversation so far:\\n{prior_turns}\\n\\nUser: {question}\\nRID-GPT:"
+        )
 
     @staticmethod
     def _retrieval_answer(sources: tuple[ChatSource, ...]) -> str:

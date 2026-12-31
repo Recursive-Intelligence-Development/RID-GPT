@@ -76,7 +76,7 @@ def test_cli_trains_and_evaluates_assistant_only_conversation_objective(tmp_path
     assert report["details"]["corpus_stats"]["training"]["records"] == 4
     metadata = json.loads(checkpoint.read_text(encoding="utf-8"))["run_metadata"]
     assert metadata["data_format"] == "conversations"
-    assert metadata["corpus_stats"]["records"] == 4
+    assert metadata["corpus_stats"]["training"]["records"] == 4
 
     evaluation = tmp_path / "conversation-eval.json"
     cli.main([

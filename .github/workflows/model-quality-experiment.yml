@@ -1,0 +1,133 @@
+name: Model quality experiment
+
+on:
+  push:
+    branches: ["feat/model-quality-experiments"]
+    paths:
+      - ".github/workflows/model-quality-experiment.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rid-gpt-model-quality-experiment
+  cancel-in-progress: false
+
+jobs:
+  compare-model-configurations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Download RID-GPT source
+        env:
+          SOURCE_REF: ${{ github.sha }}
+        run: |
+          curl --fail --location --silent --show-error \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${SOURCE_REF}" \
+            --output source.tar.gz
+          mkdir source
+          tar -xzf source.tar.gz --strip-components=1 -C source
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install RIDPy and RID-GPT
+        working-directory: source
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ridpy
+          python -m pip install -e ".[dev]"
+
+      - name: Build separated public-domain training and held-out corpora
+        working-directory: source
+        run: |
+          mkdir -p data artifacts
+          curl --fail --location --silent --show-error https://www.gutenberg.org/cache/epub/11/pg11.txt --output data/alice.raw.txt
+          curl --fail --location --silent --show-error https://www.gutenberg.org/cache/epub/84/pg84.txt --output data/frankenstein.raw.txt
+          curl --fail --location --silent --show-error https://www.gutenberg.org/cache/epub/1342/pg1342.txt --output data/pride-and-prejudice.raw.txt
+          python - <<'PY'
+          from pathlib import Path
+          def extract(path):
+              raw = Path(path).read_text(encoding="utf-8")
+              start = raw.find("*** START OF THE PROJECT GUTENBERG EBOOK")
+              end = raw.find("*** END OF THE PROJECT GUTENBERG EBOOK")
+              if start < 0 or end <= start:
+                  raise SystemExit(f"Missing Project Gutenberg boundaries: {path}")
+              return raw[raw.find("\\n", start) + 1:end].strip()
+          # Two works are used for training; the third remains fully held out.
+          train_parts = [extract("data/alice.raw.txt"), extract("data/frankenstein.raw.txt")]
+          held_out = extract("data/pride-and-prejudice.raw.txt")
+          train_text = "\\n\\n".join(train_parts) + "\\n"
+          combined = train_text + held_out + "\\n"
+          Path("data/quality-experiment.txt").write_text(combined, encoding="utf-8")
+          fraction = len(held_out) / len(combined)
+          Path("artifacts/validation-fraction.txt").write_text(str(fraction), encoding="ascii")
+          print(f"training characters: {len(train_text):,}")
+          print(f"held-out characters: {len(held_out):,}")
+          print(f"validation fraction: {fraction:.8f}")
+          PY
+
+      - name: Run test suite
+        working-directory: source
+        run: python -m pytest
+
+      - name: Train byte baseline
+        working-directory: source
+        run: |
+          rid-gpt-train --text data/quality-experiment.txt \
+            --checkpoint artifacts/byte-baseline.json \
+            --experiment-name byte-baseline-1200 --steps 1200 --batch-size 4 \
+            --context-length 32 --model-dim 32 --heads 4 --layers 1 \
+            --learning-rate 0.0005 --validation-fraction "$(cat artifacts/validation-fraction.txt)" \
+            --evaluation-batches 16 --seed 29
+
+      - name: Train larger-context candidate
+        working-directory: source
+        run: |
+          rid-gpt-train --text data/quality-experiment.txt \
+            --checkpoint artifacts/larger-context-candidate.json \
+            --experiment-name larger-context-candidate-1200 --steps 1200 --batch-size 4 \
+            --context-length 96 --model-dim 64 --heads 4 --layers 2 \
+            --learning-rate 0.0003 --validation-fraction "$(cat artifacts/validation-fraction.txt)" \
+            --evaluation-batches 16 --seed 29
+
+      - name: Generate fixed-prompt samples from both checkpoints
+        working-directory: source
+        run: |
+          rid-gpt-evaluate --checkpoint artifacts/byte-baseline.json \
+            --prompts experiments/prompts.json --output artifacts/byte-baseline-samples.json --tokens 160
+          rid-gpt-evaluate --checkpoint artifacts/larger-context-candidate.json \
+            --prompts experiments/prompts.json --output artifacts/larger-context-candidate-samples.json --tokens 160
+          rid-gpt-compare artifacts/byte-baseline.json.training.json \
+            artifacts/larger-context-candidate.json.training.json \
+            --output artifacts/model-comparison.json
+
+      - name: Print human-inspection samples
+        working-directory: source
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          for name in ("byte-baseline", "larger-context-candidate"):
+              report = json.loads(Path(f"artifacts/{name}-samples.json").read_text(encoding="utf-8"))
+              print(f"\\n=== {name} ===")
+              for sample in report["samples"]:
+                  print(f"PROMPT: {sample['prompt']}")
+                  print(f"OUTPUT: {sample['generated_text']}")
+                  print(f"DIAGNOSTICS: {sample['metrics']}")
+          print("\\nAutomated metrics are not a language-quality pass. Review all samples with the published rubric.")
+          PY
+
+      - name: Upload experiment evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rid-gpt-model-quality-experiment-${{ github.sha }}
+          path: |
+            source/data/quality-experiment.txt
+            source/artifacts/*.json
+            source/artifacts/validation-fraction.txt
+          if-no-files-found: error
+          retention-days: 30

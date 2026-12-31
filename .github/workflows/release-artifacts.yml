@@ -69,11 +69,21 @@ jobs:
           export HOME="$(mktemp -d)"
           export XDG_DATA_HOME="$HOME/.local/share"
           export RIDGPT_PACKAGE_SPEC="$(realpath release-artifacts/*.whl)"
+          unset TAVILY_API_KEY
           bash release-artifacts/install.sh
           "$HOME/.local/bin/RIDGPT" --help
           "$HOME/.local/bin/ridgpt" --help
           "$HOME/.local/bin/rid-gpt" --help
-          (cd release-artifacts && sha256sum --check SHA256SUMS)
+          cd "$HOME"
+          FIRST_RUN_OUTPUT="$(printf '/help\n/clear\n/exit\n' | "$HOME/.local/bin/RIDGPT")"
+          printf '%s\n' "$FIRST_RUN_OUTPUT"
+          for expected in "FIRST RUN" "No trained RID-GPT weights were found." "needs TAVILY_API_KEY" "Conversation context cleared." "Goodbye."; do
+            printf '%s' "$FIRST_RUN_OUTPUT" | grep -Fq "$expected" || {
+              echo "Missing first-run output: $expected" >&2
+              exit 1
+            }
+          done
+          (cd "$GITHUB_WORKSPACE/source/release-artifacts" && sha256sum --check SHA256SUMS)
 
       - name: Upload verified release artifacts
         uses: actions/upload-artifact@v4
@@ -102,6 +112,7 @@ jobs:
         run: |
           $Wheel = (Resolve-Path (Get-ChildItem release-artifacts -Filter "*.whl" | Select-Object -First 1).FullName).Path
           $env:RIDGPT_PACKAGE_SPEC = $Wheel
+          Remove-Item Env:TAVILY_API_KEY -ErrorAction SilentlyContinue
           ./release-artifacts/install.ps1
           $Scripts = Join-Path $env:LOCALAPPDATA "RID-GPT/venv/Scripts"
           foreach ($CommandName in @("RIDGPT", "ridgpt", "rid-gpt")) {
@@ -110,6 +121,17 @@ jobs:
               & $Command --help
               if ($LASTEXITCODE -ne 0) { throw "Command failed: $Command" }
           }
+          Push-Location $env:TEMP
+          try {
+              $ChatOutput = "/help`n/clear`n/exit" | & (Join-Path $Scripts "RIDGPT.exe") 2>&1 | Out-String
+              if ($LASTEXITCODE -ne 0) { throw "RIDGPT first-run session exited with code $LASTEXITCODE" }
+          } finally {
+              Pop-Location
+          }
+          foreach ($Expected in @("FIRST RUN", "No trained RID-GPT weights were found.", "needs TAVILY_API_KEY", "Conversation context cleared.", "Goodbye.")) {
+              if (-not $ChatOutput.Contains($Expected)) { throw ("Missing first-run output: " + $Expected + [Environment]::NewLine + $ChatOutput) }
+          }
+          Write-Output $ChatOutput
           Get-Content release-artifacts/SHA256SUMS | ForEach-Object {
               $Parts = $_ -split "  ", 2
               $Actual = (Get-FileHash (Join-Path release-artifacts $Parts[1]) -Algorithm SHA256).Hash.ToLower()

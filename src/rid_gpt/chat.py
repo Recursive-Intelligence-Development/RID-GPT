@@ -9,7 +9,7 @@ import math
 from .generation import generate
 from .model import GPTLanguageModel
 from .tokenizer import ByteTokenizer
-from .web_search import TavilySearchProvider, WebSearchConfigurationError, WebSearchError
+from .web_search import TavilySearchProvider, WebSearchConfigurationError
 
 
 @dataclass(frozen=True)

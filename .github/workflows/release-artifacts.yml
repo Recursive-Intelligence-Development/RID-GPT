@@ -1,0 +1,139 @@
+name: RID-GPT Release Artifact Qualification
+
+on:
+  push:
+    branches: ["feat/cli-first-rid-gpt"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download source archive
+        env:
+          SOURCE_REF: ${{ github.sha }}
+        run: |
+          curl --fail --location --silent --show-error \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${SOURCE_REF}" \
+            --output source.tar.gz
+          mkdir source
+          tar -xzf source.tar.gz --strip-components=1 -C source
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Build wheel and source distribution
+        working-directory: source
+        run: |
+          python -m pip install --upgrade build twine
+          python -m build
+          python -m twine check dist/*
+
+      - name: Verify clean wheel installation
+        working-directory: source
+        run: |
+          python -m venv /tmp/rid-gpt-release-test
+          /tmp/rid-gpt-release-test/bin/python -m pip install dist/*.whl
+          /tmp/rid-gpt-release-test/bin/RIDGPT --help
+          /tmp/rid-gpt-release-test/bin/ridgpt --help
+          /tmp/rid-gpt-release-test/bin/rid-gpt --help
+          /tmp/rid-gpt-release-test/bin/python -m rid_gpt --help
+
+      - name: Verify clean source distribution installation
+        working-directory: source
+        run: |
+          python -m venv /tmp/rid-gpt-sdist-test
+          /tmp/rid-gpt-sdist-test/bin/python -m pip install dist/*.tar.gz
+          /tmp/rid-gpt-sdist-test/bin/RIDGPT --help
+          /tmp/rid-gpt-sdist-test/bin/ridgpt --help
+          /tmp/rid-gpt-sdist-test/bin/rid-gpt --help
+          /tmp/rid-gpt-sdist-test/bin/python -m rid_gpt --help
+
+      - name: Assemble installer bundle and checksums
+        working-directory: source
+        run: |
+          mkdir -p release-artifacts
+          cp dist/*.whl dist/*.tar.gz release-artifacts/
+          cp install.sh install.ps1 release-artifacts/
+          cd release-artifacts
+          sha256sum * > SHA256SUMS
+          sha256sum --check SHA256SUMS
+
+      - name: Verify packaged Linux installer against bundled wheel
+        working-directory: source
+        run: |
+          export HOME="$(mktemp -d)"
+          export XDG_DATA_HOME="$HOME/.local/share"
+          export RIDGPT_PACKAGE_SPEC="$(realpath release-artifacts/*.whl)"
+          unset TAVILY_API_KEY
+          bash release-artifacts/install.sh
+          "$HOME/.local/bin/RIDGPT" --help
+          "$HOME/.local/bin/ridgpt" --help
+          "$HOME/.local/bin/rid-gpt" --help
+          cd "$HOME"
+          FIRST_RUN_OUTPUT="$(printf '/help\n/clear\n/exit\n' | "$HOME/.local/bin/RIDGPT")"
+          printf '%s\n' "$FIRST_RUN_OUTPUT"
+          for expected in "FIRST RUN" "No trained RID-GPT weights were found." "needs TAVILY_API_KEY" "Conversation context cleared." "Goodbye."; do
+            printf '%s' "$FIRST_RUN_OUTPUT" | grep -Fq "$expected" || {
+              echo "Missing first-run output: $expected" >&2
+              exit 1
+            }
+          done
+          (cd "$GITHUB_WORKSPACE/source/release-artifacts" && sha256sum --check SHA256SUMS)
+
+      - name: Upload verified release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: rid-gpt-release-artifacts-${{ github.sha }}
+          path: source/release-artifacts/*
+          if-no-files-found: error
+          retention-days: 30
+
+  windows-installer:
+    needs: build-verify
+    runs-on: windows-latest
+    steps:
+      - name: Download packaged release bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: rid-gpt-release-artifacts-${{ github.sha }}
+          path: release-artifacts
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Verify packaged Windows installer against bundled wheel
+        shell: pwsh
+        run: |
+          $Wheel = (Resolve-Path (Get-ChildItem release-artifacts -Filter "*.whl" | Select-Object -First 1).FullName).Path
+          $env:RIDGPT_PACKAGE_SPEC = $Wheel
+          Remove-Item Env:TAVILY_API_KEY -ErrorAction SilentlyContinue
+          ./release-artifacts/install.ps1
+          $Scripts = Join-Path $env:LOCALAPPDATA "RID-GPT/venv/Scripts"
+          foreach ($CommandName in @("RIDGPT", "ridgpt", "rid-gpt")) {
+              $Command = Join-Path $Scripts "$CommandName.exe"
+              if (-not (Test-Path $Command)) { throw "Missing installed command: $Command" }
+              & $Command --help
+              if ($LASTEXITCODE -ne 0) { throw "Command failed: $Command" }
+          }
+          Push-Location $env:TEMP
+          try {
+              $ChatOutput = "/help`n/clear`n/exit" | & (Join-Path $Scripts "RIDGPT.exe") 2>&1 | Out-String
+              if ($LASTEXITCODE -ne 0) { throw "RIDGPT first-run session exited with code $LASTEXITCODE" }
+          } finally {
+              Pop-Location
+          }
+          foreach ($Expected in @("FIRST RUN", "No trained RID-GPT weights were found.", "needs TAVILY_API_KEY", "Conversation context cleared.", "Goodbye.")) {
+              if (-not $ChatOutput.Contains($Expected)) { throw ("Missing first-run output: " + $Expected + [Environment]::NewLine + $ChatOutput) }
+          }
+          Write-Output $ChatOutput
+          Get-Content release-artifacts/SHA256SUMS | ForEach-Object {
+              $Parts = $_ -split "  ", 2
+              $Actual = (Get-FileHash (Join-Path release-artifacts $Parts[1]) -Algorithm SHA256).Hash.ToLower()
+              if ($Actual -ne $Parts[0]) { throw "Checksum mismatch: $($Parts[1])" }
+          }

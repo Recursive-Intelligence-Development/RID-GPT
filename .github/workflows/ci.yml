@@ -21,9 +21,8 @@ jobs:
       matrix:
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
     steps:
-      # The repository uses Git's SHA-256 object format. actions/checkout
-      # initializes a SHA-1 client repository, so retrieve the source archive
-      # through GitHub's archive API instead of attempting a Git fetch.
+      # This repository uses Git's SHA-256 object format. Download its source
+      # archive instead of initializing a SHA-1 checkout.
       - name: Download source archive
         env:
           SOURCE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -38,21 +37,158 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Install RIDPy tool execution runtime from the official framework PR
-        env:
-          RIDPY_REF: a6c199ec73ca215ebf1c0522bbccc8373b4d0b6c6393227230141c32b0caf404
-        run: |
-          curl --fail --location --silent --show-error \
-            "https://api.github.com/repos/Recursive-Intelligence-Development/Recursive-Intelligence-Development/tarball/${RIDPY_REF}" \
-            --output ridpy-source.tar.gz
-          mkdir ridpy-source
-          tar -xzf ridpy-source.tar.gz --strip-components=1 -C ridpy-source
-          python -m pip install ./ridpy-source/packages/rid-v3-core
-
-      - name: Install RID-GPT and test dependencies
+      - name: Install published RIDPy and RID-GPT
         working-directory: source
-        run: python -m pip install --upgrade pip && python -m pip install -e ".[dev]"
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "ridpy>=3.1.0,<4.0.0"
+          python -m pip install -e ".[dev]"
 
       - name: Run tests
         working-directory: source
         run: python -m pytest
+
+      - name: Build wheel and verify installed command launchers
+        working-directory: source
+        run: |
+          python -m pip install --upgrade build
+          python -m build --wheel
+          python -m venv /tmp/rid-gpt-wheel-test
+          /tmp/rid-gpt-wheel-test/bin/python -m pip install dist/*.whl
+          /tmp/rid-gpt-wheel-test/bin/RIDGPT --help
+          /tmp/rid-gpt-wheel-test/bin/ridgpt --help
+          /tmp/rid-gpt-wheel-test/bin/rid-gpt --help
+          /tmp/rid-gpt-wheel-test/bin/python -m rid_gpt --help
+
+  installer-smoke:
+    name: Clean installer smoke test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Download source archive (Linux)
+        if: runner.os != 'Windows'
+        env:
+          SOURCE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          curl --fail --location --silent --show-error \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${SOURCE_REF}" \
+            --output source.tar.gz
+          mkdir source
+          tar -xzf source.tar.gz --strip-components=1 -C source
+
+      - name: Download source archive (Windows)
+        if: runner.os == 'Windows'
+        env:
+          SOURCE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/tarball/$env:SOURCE_REF" -OutFile source.tar.gz
+          New-Item -ItemType Directory -Force source | Out-Null
+          tar -xzf source.tar.gz --strip-components=1 -C source
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Build RID-GPT wheel
+        working-directory: source
+        run: |
+          python -m pip install --upgrade build
+          python -m build --wheel
+
+      - name: Test Linux installer in runner user environment
+        if: runner.os != 'Windows'
+        shell: bash
+        working-directory: source
+        run: |
+          WHEEL="$(find dist -name '*.whl' -print -quit)"
+          test -n "$WHEEL"
+          mkdir -p "$HOME/.local/bin"
+          printf 'user-owned-command\n' > "$HOME/.local/bin/RIDGPT"
+          if RIDGPT_PACKAGE_SPEC="$PWD/$WHEEL" sh ./install.sh > collision.log 2>&1; then
+            echo "Installer unexpectedly replaced an existing user command."
+            exit 1
+          fi
+          grep -F "refusing to replace existing path" collision.log
+          grep -Fx "user-owned-command" "$HOME/.local/bin/RIDGPT"
+          rm "$HOME/.local/bin/RIDGPT"
+          RIDGPT_PACKAGE_SPEC="$PWD/$WHEEL" sh ./install.sh
+          "$HOME/.local/bin/RIDGPT" --help
+          "$HOME/.local/bin/ridgpt" --help
+          python - <<'PY'
+          import os
+          import subprocess
+          from pathlib import Path
+
+          launcher = Path.home() / ".local" / "bin" / "RIDGPT"
+          env = os.environ.copy()
+          env.pop("TAVILY_API_KEY", None)
+
+          def run_chat(commands):
+              result = subprocess.run([str(launcher)], input=commands, text=True,
+                                      capture_output=True, env=env, timeout=30)
+              output = result.stdout + result.stderr
+              assert result.returncode == 0, output
+              assert "FIRST RUN" in output, output
+              assert "No trained RID-GPT weights were found." in output, output
+              assert "needs TAVILY_API_KEY" in output, output
+              assert "Traceback" not in output, output
+              return output
+
+          output = run_chat("/help\n/clear\n/exit\n")
+          assert "/help     show this command guide" in output, output
+          assert "Conversation context cleared." in output, output
+          assert "Goodbye." in output, output
+          output = run_chat("What is new today?\n/exit\n")
+          assert "TAVILY_API_KEY is not configured" in output, output
+          assert "Goodbye." in output, output
+          output = run_chat("")
+          assert "Goodbye." in output, output
+          print("Linux installed first-run chat checks passed.")
+          PY
+
+      - name: Test Windows installer in runner user environment
+        if: runner.os == 'Windows'
+        shell: pwsh
+        working-directory: source
+        run: |
+          $wheel = (Get-ChildItem dist\*.whl | Select-Object -First 1).FullName
+          if (-not $wheel) { throw "No RID-GPT wheel was built." }
+          $env:RIDGPT_PACKAGE_SPEC = $wheel
+          .\install.ps1
+          $launcher = Join-Path $env:LOCALAPPDATA "RID-GPT\venv\Scripts\RIDGPT.exe"
+          & $launcher --help
+          @'
+          import os
+          import subprocess
+          import sys
+
+          launcher = sys.argv[1]
+          env = os.environ.copy()
+          env.pop("TAVILY_API_KEY", None)
+
+          def run_chat(commands):
+              result = subprocess.run([launcher], input=commands, text=True,
+                                      capture_output=True, env=env, timeout=30)
+              output = result.stdout + result.stderr
+              assert result.returncode == 0, output
+              assert "FIRST RUN" in output, output
+              assert "No trained RID-GPT weights were found." in output, output
+              assert "needs TAVILY_API_KEY" in output, output
+              assert "Traceback" not in output, output
+              return output
+
+          output = run_chat("/help\n/clear\n/exit\n")
+          assert "/help     show this command guide" in output, output
+          assert "Conversation context cleared." in output, output
+          assert "Goodbye." in output, output
+          output = run_chat("What is new today?\n/exit\n")
+          assert "TAVILY_API_KEY is not configured" in output, output
+          assert "Goodbye." in output, output
+          output = run_chat("")
+          assert "Goodbye." in output, output
+          print("Windows installed first-run chat checks passed.")
+          '@ | python - $launcher

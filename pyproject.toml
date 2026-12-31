@@ -8,16 +8,22 @@ version = "0.1.0"
 description = "A trainable autoregressive language model built on RIDPy"
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "Apache-2.0" }
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 dependencies = ["ridpy>=3.1.0,<4.0.0"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+corpus = ["datasets>=3.0.0", "huggingface_hub>=0.25.0"]
 
 [project.scripts]
+RIDGPT = "rid_gpt.cli:main"
+ridgpt = "rid_gpt.cli:main"
+rid-gpt = "rid_gpt.cli:main"
 rid-gpt-train = "rid_gpt.cli:train_main"
 rid-gpt-generate = "rid_gpt.cli:generate_main"
 rid-gpt-chat = "rid_gpt.cli:chat_main"
+rid-gpt-import-oasst1 = "rid_gpt.oasst1:main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}

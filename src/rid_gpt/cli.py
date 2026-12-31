@@ -144,15 +144,9 @@ def evaluate_main():
     parser.add_argument("--prompts", required=True, help="JSON file containing a fixed list of prompts")
     parser.add_argument("--output", default="evaluation/generated-samples.json")
     parser.add_argument("--tokens", type=int, default=160)
-    parser.add_argument("--temperature", type=float, default=0.8)
-    parser.add_argument("--top-k", type=int, default=40)
-    parser.add_argument("--seed", type=int, default=17)
     args = parser.parse_args()
     prompts = json.loads(Path(args.prompts).read_text(encoding="utf-8"))
-    result = evaluate_prompts(
-        load_checkpoint(args.checkpoint), prompts, max_new_tokens=args.tokens,
-        temperature=args.temperature, top_k=args.top_k, seed=args.seed,
-    )
+    result = evaluate_prompts(load_checkpoint(args.checkpoint), prompts, max_new_tokens=args.tokens)
     result["checkpoint_sha256"] = hashlib.sha256(Path(args.checkpoint).read_bytes()).hexdigest()
     result["prompts_sha256"] = _sha256(json.dumps(prompts, ensure_ascii=False, separators=(",", ":")))
     destination = Path(args.output)
@@ -217,7 +211,7 @@ def chat_main():
         top_k=args.top_k,
     )
     mode = "trained RID-GPT model + web evidence" if model else "Tavily web-answer bootstrap"
-    print(f"RID-GPT ({mode}). Ask a question; enter /exit to quit.")
+    if not getattr(chatbot.provider, "api_key", None) and model is None:\n        print("RID-GPT is ready. Web search needs TAVILY_API_KEY; local generation needs --checkpoint.")\n    elif not getattr(chatbot.provider, "api_key", None):\n        print("RID-GPT local checkpoint mode. Web search is disabled until TAVILY_API_KEY is configured.")\n    else:\n        print(f"RID-GPT ({mode}).")\n    print("Commands: /help, /clear, /exit")
     while True:
         try:
             question = input("\nYou> ").strip()

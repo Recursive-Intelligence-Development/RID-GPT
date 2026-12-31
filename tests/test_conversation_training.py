@@ -117,3 +117,53 @@ def test_fixed_reference_benchmark_saves_metrics_and_review_criteria(tmp_path):
     assert report["samples"][0]["criteria"].startswith("Check that")
     assert "mean_token_f1" in report
     assert "limitations" in report
+
+
+def test_instruction_tuning_resume_is_bitwise_reproducible(tmp_path):
+    from rid_v3.optim import Adam
+    from rid_gpt.checkpoint import load_training_checkpoint, save_training_checkpoint
+    from rid_gpt.config import GPTConfig
+    from rid_gpt.model import GPTLanguageModel
+    from rid_gpt.training import train
+
+    records = [
+        {"messages": [
+            {"role": "user", "content": "What is the first concept?"},
+            {"role": "assistant", "content": "The first answer explains a framework."},
+        ]},
+        {"messages": [
+            {"role": "user", "content": "What is the second concept?"},
+            {"role": "assistant", "content": "The second answer explains reproducibility."},
+        ]},
+    ]
+    text, mask = encode_conversations(records)
+
+    def model():
+        return GPTLanguageModel(GPTConfig(
+            context_length=8, model_dim=8, heads=2, layers=1,
+            feedforward_dim=16, memory_limit_bytes=64 * 1024 * 1024, seed=37,
+        ))
+
+    def weights(value):
+        return [parameter.tensor.to_flat_list() for parameter in value.parameters()]
+
+    full = model()
+    full_optimizer = Adam(full.parameters(), 0.001)
+    train(full, text, steps=4, batch_size=1, seed=41, optimizer=full_optimizer, target_mask=mask)
+
+    partial = model()
+    partial_optimizer = Adam(partial.parameters(), 0.001)
+    train(partial, text, steps=2, batch_size=1, seed=41, optimizer=partial_optimizer, target_mask=mask)
+    checkpoint = tmp_path / "instruction-resume.json"
+    save_training_checkpoint(
+        partial, partial_optimizer, checkpoint, global_step=2,
+        run_metadata={"objective": "assistant-only"},
+    )
+    restored, optimizer, step, metadata = load_training_checkpoint(checkpoint)
+    assert metadata == {"objective": "assistant-only"}
+    train(
+        restored, text, steps=2, batch_size=1, seed=41,
+        optimizer=optimizer, start_step=step, target_mask=mask,
+    )
+    assert weights(restored) == weights(full)
+    assert optimizer.step_count == full_optimizer.step_count == 4

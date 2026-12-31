@@ -85,16 +85,20 @@ rid-gpt prepare-corpus \
   --seed 17
 ```
 
-Train with assistant-only supervision:
+Train with assistant-only supervision using the prepared split:
 
 ```bash
 rid-gpt train \
-  --text data/conversations.jsonl \
+  --text data/prepared/train.jsonl \
+  --validation-text data/prepared/validation.jsonl \
   --data-format conversations \
   --steps 1000 \
   --seed 17 \
   --checkpoint checkpoints/rid-gpt.training.json
 ```
+
+You can also pass the original JSONL file without `--validation-text`; RID-GPT
+then makes the deterministic record-level split itself.
 
 The run manifest records source hashes, deduplication counts, split sizes,
 model configuration, optimizer settings, and seed. Evaluate conversation

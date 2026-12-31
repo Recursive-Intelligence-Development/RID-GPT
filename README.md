@@ -95,7 +95,7 @@ For development and tests:
 python -m pip install -e ".[dev]"
 ```
 
-The Linux and Windows release installers are published as GitHub Release assets. Each installer verifies the downloaded source archive against the release's `SHA256SUMS` before installing. Until the first release exists, their `releases/latest/download` URLs are intentionally not live.
+The tag-driven release workflow is configured to publish Linux and Windows installers plus a `SHA256SUMS` manifest. Each installer verifies the downloaded source archive before installing. These download URLs will become live only after the first GitHub Release is created.
 
 ## Verification
 

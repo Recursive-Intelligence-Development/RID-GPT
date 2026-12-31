@@ -13,7 +13,7 @@ from .data import split_text
 from .corpus import encode_conversations, load_conversation_jsonl, split_conversations
 from .evaluation import evaluate, perplexity
 from .generation import generate
-from .generation_evaluation import evaluate_prompts
+from .generation_evaluation import evaluate_prompts, evaluate_reference_benchmark
 from .model import GPTLanguageModel
 from .runs import TrainingRun
 from .tokenizer import ByteTokenizer
@@ -191,14 +191,15 @@ def evaluate_main(argv=None):
     parser.add_argument("--text", help="Held-out UTF-8 text corpus or conversation JSONL")
     parser.add_argument("--data-format", choices=("text", "conversations"), default="text")
     parser.add_argument("--prompts", help="UTF-8 file containing one generation prompt per line")
+    parser.add_argument("--benchmark", help="JSONL fixed-prompt/reference benchmark cases")
     parser.add_argument("--output", default="evaluation-report.json")
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--batches", type=int, default=8)
     parser.add_argument("--seed", type=int, default=10000)
     parser.add_argument("--max-new-tokens", type=int, default=96)
     args = parser.parse_args(argv)
-    if not args.text and not args.prompts:
-        parser.error("provide --text and/or --prompts")
+    if not args.text and not args.prompts and not args.benchmark:
+        parser.error("provide --text, --prompts and/or --benchmark")
     model = load_checkpoint(args.checkpoint)
     report = {"format": "rid-gpt-evaluation-suite-v1", "checkpoint": args.checkpoint}
     if args.text:
@@ -226,6 +227,27 @@ def evaluate_main(argv=None):
         report["generation"] = generation_report
         for sample in generation_report["samples"]:
             print(f"\nPrompt: {sample['prompt']}\nCompletion: {sample['completion']}")
+    if args.benchmark:
+        benchmark_cases = [
+            json.loads(line)
+            for line in Path(args.benchmark).read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        benchmark_report = evaluate_reference_benchmark(
+            model, benchmark_cases, max_new_tokens=args.max_new_tokens,
+        )
+        report["reference_benchmark"] = benchmark_report
+        print(
+            f"reference benchmark: token_f1={benchmark_report['mean_token_f1']:.4f}; "
+            f"exact_match={benchmark_report['normalized_exact_match_rate']:.4f}"
+        )
+        for sample in benchmark_report["samples"]:
+            print(f"\nBenchmark {sample['id']} ({sample['category']})")
+            print(f"Prompt: {sample['prompt']}")
+            print(f"Reference: {sample['reference']}")
+            print(f"Completion: {sample['completion']}")
+            if sample["criteria"]:
+                print(f"Human review criteria: {sample['criteria']}")
     destination = Path(args.output)
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

@@ -82,3 +82,4 @@ def test_website_does_not_load_the_retired_browser_chat_client():
     assert "New session" not in source
     assert "settings-panel" not in source
     assert "chat-form" not in source
+    assert not (WEB / "app.js").exists()

@@ -45,7 +45,7 @@ def _normalise_record(value, line_number):
     return {"messages": normalized}
 
 
-def load_conversation_jsonl(path):
+def load_conversation_jsonl(path, *, require_multiple=True):
     """Load prompt/completion or role-tagged conversation records with exact validation."""
     source = Path(path).read_bytes()
     try:
@@ -69,8 +69,12 @@ def load_conversation_jsonl(path):
             continue
         seen.add(key)
         records.append(record)
-    if len(records) < 2:
-        raise ValueError("conversation dataset needs at least two unique records for a held-out split")
+    minimum = 2 if require_multiple else 1
+    if len(records) < minimum:
+        raise ValueError(
+            "conversation dataset needs at least two unique records for a held-out split"
+            if require_multiple else "conversation dataset must contain at least one unique record"
+        )
     return records, {
         "source_sha256": hashlib.sha256(source).hexdigest(),
         "source_bytes": len(source),

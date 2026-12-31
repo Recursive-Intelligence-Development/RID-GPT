@@ -312,6 +312,7 @@ def evaluate_main(argv=None):
 def chat_main(argv=None):
     """Run an interactive internet-backed RID-GPT chat session."""
     import os
+    from .terminal_ui import TerminalUI
     from .chat import RIDChatbot
     from .web_search import TavilySearchProvider, WebSearchConfigurationError, WebSearchError
     parser = argparse.ArgumentParser(description="Chat with RID-GPT using current web search results")
@@ -331,26 +332,30 @@ def chat_main(argv=None):
                 print(f"Found local model checkpoint: {checkpoint}")
                 break
     model = load_checkpoint(checkpoint) if checkpoint else None
+    ui = TerminalUI()
+    ui.banner()
+    mode = "trained model + web evidence" if model else "web-backed bootstrap"
+    key_ready = bool(os.environ.get("TAVILY_API_KEY"))
+    ui.panel("SESSION", [
+        f"Mode       : {mode}",
+        f"Checkpoint : {checkpoint or 'not installed'}",
+        f"Web search : {'configured' if key_ready else 'needs TAVILY_API_KEY'}",
+        "Commands   : /help  /clear  /exit",
+    ])
+    if not model:
+        ui.line(ui.paint("  FIRST RUN", "1;38;5;214"))
+        ui.line("  No trained RID-GPT weights were found.")
+        ui.line("  Train with: RIDGPT train --text PATH --steps N")
+    if not key_ready:
+        ui.line(ui.paint("  Setup needed:", "1;38;5;214") + " export TAVILY_API_KEY=your_key")
+        ui.line("  You can explore commands now; web questions need this key.")
     chatbot = RIDChatbot(
         TavilySearchProvider(), model=model,
         max_results=args.max_results, max_new_tokens=args.max_new_tokens,
     )
-    mode = "trained RID-GPT model + web evidence" if model else "web-answer bootstrap (no local model checkpoint found)"
-    print(f"RID-GPT ({mode}). Ask a question; /help for commands, /exit to quit.")
-    if not model:
-        print(
-            "First-run setup: no trained RID-GPT weights were found. Train a model "
-            "with 'RIDGPT train --text PATH --steps N', then launch with "
-            "'RIDGPT chat --checkpoint checkpoints/rid-gpt.inference.json'."
-        )
-    if not os.environ.get("TAVILY_API_KEY"):
-        print(
-            "Web search is not configured. Set TAVILY_API_KEY to enable the current "
-            "web-backed chat mode; local model-only chat is not yet available."
-        )
     while True:
         try:
-            question = input("\nYou> ").strip()
+            question = input("\n" + ui.prompt()).strip()
         except (EOFError, KeyboardInterrupt):
             print("\nGoodbye.")
             return
@@ -359,7 +364,7 @@ def chat_main(argv=None):
             print("Goodbye.")
             return
         if command == "/help":
-            print("/help  show commands\n/clear clear conversation context\n/exit quit RID-GPT")
+            ui.panel("COMMANDS", ["/help     show this command guide", "/clear    clear conversation context", "/exit     quit RID-GPT", "RIDGPT train --help    training options", "RIDGPT evaluate --help evaluation options"])
             continue
         if command == "/clear":
             chatbot.history.clear()
@@ -376,11 +381,12 @@ def chat_main(argv=None):
             "rid-gpt": "RID-GPT model", "tavily": "Tavily web answer",
             "retrieval": "retrieved source excerpts", "none": "no supporting evidence",
         }.get(response.answer_source, response.answer_source)
-        print(f"\nRID-GPT ({source_label})> {response.answer}")
+        ui.line(ui.paint(f"\n  RIDGPT / {source_label}", "1;38;5;45"))
+            ui.line(response.answer)
         if response.sources:
-            print("\nSources:")
+            ui.line(ui.paint("\n  SOURCES", "1;38;5;214"))
             for index, source in enumerate(response.sources, 1):
-                print(f"[{index}] {source.title} — {source.url}")
+                ui.line(f"  [{index}] {source.title} — {source.url}")
 
 
 def main(argv=None):

@@ -158,3 +158,35 @@ This is a compact trainable baseline, not a pretrained general-purpose assistant
 RID-GPT consumes RIDPy as its model-development and tool-execution framework. The generic tool registry belongs in the official RID repository; the model, tokenizer, training code, chat orchestration, Tavily adapter, and CLI belong here.
 
 If RIDPy needs a framework correction, qualify and release it in the official RID repository first, then update this project's published PyPI dependency. **Never put RID-GPT implementation files, workflows, dependencies, or artifacts in the official RID repository.**
+
+### Curate the first assistant-style dataset
+
+RID-GPT can import the English subset of OpenAssistant OASST1. The importer
+pins the upstream dataset revision, filters deleted/synthetic/unreviewed
+records, reconstructs one deterministic conversation path per tree, and
+preserves the official train/validation split. It records source provenance,
+license, counts, and SHA-256 hashes in a manifest. The upstream dataset is
+not committed to this repository.
+
+Install the optional data tooling and prepare the corpus:
+
+```bash
+python -m pip install -e ".[corpus]"
+python -m rid_gpt.oasst1 --output-dir data/oasst1
+```
+
+Train using its held-out split:
+
+```bash
+rid-gpt train \
+  --text data/oasst1/train.jsonl \
+  --validation-text data/oasst1/validation.jsonl \
+  --data-format conversations \
+  --steps 1000 \
+  --seed 17 \
+  --checkpoint checkpoints/rid-gpt.oasst1.training.json
+```
+
+See [docs/data-sources.md](docs/data-sources.md) for source, license, and
+curation details. OASST1 is instruction/conversation data, not a substitute
+for broad pretraining text or an independent capability benchmark.

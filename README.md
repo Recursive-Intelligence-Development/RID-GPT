@@ -123,13 +123,28 @@ rid-gpt evaluate \
 
 Training checkpoints now preserve model parameters, Adam first/second moments, optimizer hyperparameters, and the global step. Resuming validates the corpus hash, split, model configuration, seed, and training settings. Metrics beyond the last durable checkpoint are reconciled after an interrupted run.
 
+Evaluate a fixed prompt/reference benchmark from JSONL. Each record contains
+`prompt`, `reference`, optional `required_terms`, `category`, and human
+`criteria`:
+
+```bash
+rid-gpt evaluate \
+  --checkpoint checkpoints/rid-gpt.inference.json \
+  --benchmark data/benchmarks/held-out.jsonl \
+  --max-new-tokens 96
+```
+
+The report includes token precision/recall/F1, normalized exact match, required
+term recall, generated samples, and human-review criteria. These lexical
+measures are transparent diagnostics, not semantic correctness scores.
+
 ## Model baseline and qualification
 
 - UTF-8 byte tokenizer with a fixed 256-token vocabulary.
 - Decoder-only Transformer using RIDPy tensor operations.
-- Next-token cross-entropy objective and Adam optimization.
+- Next-token cross-entropy and assistant-only instruction-tuning objectives with Adam optimization.
 - JSON checkpoints and greedy autoregressive generation.
-- Deterministic held-out loss and perplexity evaluation.
+- Deterministic held-out loss/perplexity, fixed-reference benchmarks, and inspectable generation reports.
 - Retrieval-backed CLI chat with source attribution.
 
 This is a compact trainable baseline, not a pretrained general-purpose assistant. Passing software tests does not demonstrate language quality. Meaningful capability claims require documented training data, reproducible training runs, held-out results, generated samples, and human-interpretable evaluation.

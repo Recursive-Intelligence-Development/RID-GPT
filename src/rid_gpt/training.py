@@ -90,7 +90,7 @@ def train(model: GPTLanguageModel, text: str, *, steps=100, batch_size=4,
                 validation_ids, validation_target_mask, 1, model.config.context_length, seed=seed,
             )
     optimizer = optimizer or Adam(model.parameters(), learning_rate=learning_rate)
-    if not isinstance(optimizer, Adam) or tuple(optimizer.parameters) != tuple(model.parameters()):
+    if type(optimizer) is not Adam or tuple(optimizer.parameters) != tuple(model.parameters()):
         raise ValueError("optimizer must be an Adam instance bound to this model's parameters")
     if optimizer.step_count != start_step:
         raise ValueError("optimizer step_count must equal start_step")

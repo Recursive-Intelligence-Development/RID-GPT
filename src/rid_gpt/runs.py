@@ -26,7 +26,9 @@ class TrainingRun:
                 raise FileNotFoundError("cannot resume: run manifest or metrics file is missing")
             existing = json.loads(self.manifest_path.read_text(encoding="utf-8"))
             for key in ("corpus_sha256", "config", "hyperparameters", "seed", "details"):
-                if existing.get(key) != identity[key]:
+                if key == "details" and key not in existing:
+                    existing[key] = identity[key]
+                elif existing.get(key) != identity[key]:
                     raise ValueError(f"resume metadata mismatch: {key}")
             self.manifest = existing
         else:

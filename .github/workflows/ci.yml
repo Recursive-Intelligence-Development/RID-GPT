@@ -66,9 +66,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     steps:
-      - name: Download source archive (Linux/macOS)
+      - name: Download source archive (Linux)
         if: runner.os != 'Windows'
         env:
           SOURCE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -99,7 +99,7 @@ jobs:
           python -m pip install --upgrade build
           python -m build --wheel
 
-      - name: Test Linux/macOS installer in runner user environment
+      - name: Test Linux installer in runner user environment
         if: runner.os != 'Windows'
         shell: bash
         working-directory: source

@@ -11,10 +11,13 @@ from .model import GPTLanguageModel
 
 
 def _parameter_payload(model):
-    return [
-        {"shape": list(parameter.tensor.shape), "values": parameter.tensor.to_flat_list()}
-        for parameter in model.parameters()
-    ]
+    payload = []
+    for parameter in model.parameters():
+        values = parameter.tensor.to_flat_list()
+        if any(type(value) not in (int, float) or not math.isfinite(value) for value in values):
+            raise ValueError("model parameters must be finite numbers before checkpointing")
+        payload.append({"shape": list(parameter.tensor.shape), "values": values})
+    return payload
 
 
 def _write_json(payload, path):

@@ -64,6 +64,23 @@ jobs:
           python -m pip install --upgrade build
           python -m build --sdist
 
+      - name: Test Linux installer on a clean runner
+        env:
+          RID_GPT_RELEASE_BASE_URL: http://127.0.0.1:8765
+        run: |
+          python -m http.server 8765 --directory source/dist >/tmp/rid-gpt-test-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            if curl --silent --fail http://127.0.0.1:8765/rid_gpt-0.1.0.tar.gz --output /dev/null; then break; fi
+            sleep 1
+          done
+          export HOME="$RUNNER_TEMP/rid-gpt-clean-home"
+          export XDG_DATA_HOME="$HOME/.local/share"
+          mkdir -p "$HOME"
+          bash source/scripts/install.sh
+          "$HOME/.local/bin/RIDGPT" --help
+
       - name: Check website JavaScript syntax
         working-directory: source
         run: node --check web/scripts.js
@@ -83,12 +100,41 @@ jobs:
           Invoke-WebRequest -Uri "https://api.github.com/repos/${env:GITHUB_REPOSITORY}/tarball/${env:SOURCE_REF}" -OutFile source.tar.gz
           New-Item -ItemType Directory source | Out-Null
           tar -xzf source.tar.gz --strip-components=1 -C source
-      - name: Validate PowerShell installer syntax
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build source distribution
         shell: pwsh
+        working-directory: source
         run: |
-          $tokens = $null
-          $errors = $null
-          [System.Management.Automation.Language.Parser]::ParseFile(
-            "$PWD/source/scripts/install.ps1", [ref]$tokens, [ref]$errors
-          ) | Out-Null
-          if ($errors.Count -gt 0) { $errors | Format-List; exit 1 }
+          python -m pip install --upgrade build
+          python -m build --sdist
+
+      - name: Test Windows installer on a clean runner
+        shell: pwsh
+        env:
+          RID_GPT_RELEASE_BASE_URL: http://127.0.0.1:8766
+        run: |
+          $server = Start-Process -FilePath python -ArgumentList @("-m", "http.server", "8766", "--directory", "$PWD/source/dist") -PassThru -WindowStyle Hidden
+          try {
+            $ready = $false
+            for ($attempt = 0; $attempt -lt 30; $attempt++) {
+              try {
+                Invoke-WebRequest -Uri "http://127.0.0.1:8766/rid_gpt-0.1.0.tar.gz" -OutFile "$env:TEMP\rid-gpt-test.tar.gz"
+                $ready = $true
+                break
+              } catch { Start-Sleep -Seconds 1 }
+            }
+            if (-not $ready) { throw "Local package server did not become ready." }
+            $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP "rid-gpt-clean-localappdata"
+            New-Item -ItemType Directory -Force -Path $env:LOCALAPPDATA | Out-Null
+            & "$PWD/source/scripts/install.ps1"
+            if ($LASTEXITCODE -ne 0) { throw "Windows installer failed." }
+            $env:Path = "$env:LOCALAPPDATA\RID-GPT\bin;$env:Path"
+            & RIDGPT --help
+            if ($LASTEXITCODE -ne 0) { throw "RIDGPT launcher failed after installation." }
+          } finally {
+            Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
+          }

@@ -56,3 +56,4 @@ jobs:
             source/dist/rid_gpt-0.1.0.tar.gz
             source/dist/install.sh
             source/dist/install.ps1
+            source/dist/SHA256SUMS

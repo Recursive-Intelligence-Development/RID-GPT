@@ -101,7 +101,9 @@ def encode_conversations(records):
     """Render conversations and mark assistant content bytes as supervised targets."""
     chunks = []
     target_mask = []
-    for record in records:
+    if not records:
+        raise ValueError("records cannot be empty")
+    for index, record in enumerate(records):
         if not isinstance(record, dict) or not isinstance(record.get("messages"), list):
             raise ValueError("records must be normalized conversation objects")
         rendered = []
@@ -115,6 +117,6 @@ def encode_conversations(records):
             target_mask.append(False)
         text = "".join(rendered)
         chunks.append(text)
-        if record is not records[-1]:
+        if index < len(records) - 1:
             target_mask.append(False)
     return "\n".join(chunks), target_mask

@@ -36,6 +36,16 @@ done
 [ -n "$PYTHON" ] || fail "Python 3.10–3.14 is required. Install a supported Python version and run this installer again."
 
 printf 'Installing RID-GPT for %s/%s using %s\n' "$OS" "$ARCH" "$PYTHON"
+# Never replace an unrelated command already present in the user's bin directory.
+for command_name in RIDGPT ridgpt rid-gpt; do
+  link="$BIN_DIR/$command_name"
+  target="$VENV/bin/$command_name"
+  if [ -e "$link" ] || [ -L "$link" ]; then
+    if [ ! -L "$link" ] || [ "$(readlink "$link")" != "$target" ]; then
+      fail "refusing to replace existing path: $link (move it aside and retry)"
+    fi
+  fi
+done
 mkdir -p "$INSTALL_ROOT" "$BIN_DIR"
 
 if [ ! -x "$VENV/bin/python" ]; then

@@ -84,6 +84,36 @@
               </dl>
             </aside>
           </div>
+          <section class="install-section" aria-labelledby="install-title">
+            <div class="install-heading">
+              <div><span class="eyebrow">GET THE CLI</span><h2 id="install-title">Run RID-GPT locally.</h2></div>
+              <span class="install-status">RELEASE PENDING</span>
+            </div>
+            <p class="install-intro">RID-GPT is also available as a terminal-first application. Once its first approved release is published, install it on Linux or macOS with the installer below, then launch it using <code>RIDGPT</code>.</p>
+            <div class="install-platforms">
+              <div class="install-platform">
+                <div class="install-platform-title"><strong>Linux / macOS</strong><span>Shell</span></div>
+                <pre><code>curl -fsSLO https://github.com/Recursive-Intelligence-Development/RID-GPT/releases/latest/download/install.sh
+less install.sh
+sh install.sh
+
+RIDGPT</code></pre>
+              </div>
+              <div class="install-platform">
+                <div class="install-platform-title"><strong>Windows</strong><span>PowerShell</span></div>
+                <pre><code>Invoke-WebRequest -Uri "https://github.com/Recursive-Intelligence-Development/RID-GPT/releases/latest/download/install.ps1" -OutFile "install.ps1"
+Get-Content .\\install.ps1
+.\\install.ps1
+
+RIDGPT</code></pre>
+              </div>
+            </div>
+            <p class="install-notice"><strong>Not downloadable yet.</strong> These release URLs become active after the first approved RID-GPT release. The installers require Python 3.10–3.14 and create an isolated environment.</p>
+            <div class="install-first-run">
+              <span class="eyebrow">FIRST RUN</span>
+              <p>No pretrained weights are bundled. Train a local checkpoint before using model generation. Web-backed chat currently requires a <code>TAVILY_API_KEY</code>; without it, setup and help commands remain available, but web answers cannot be fetched.</p>
+            </div>
+          </section>
           <div class="explore-heading"><div><span class="eyebrow">START A SESSION</span><h2>Choose a direction.</h2></div><span class="explore-count">01 — 03</span></div>
           <div class="prompt-grid" aria-label="Suggested prompts">
             <button class="prompt-card" type="button" data-prompt="Explain how transformer language models work, step by step.">

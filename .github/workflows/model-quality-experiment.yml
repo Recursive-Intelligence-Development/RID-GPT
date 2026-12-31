@@ -55,12 +55,12 @@ jobs:
               end = raw.find("*** END OF THE PROJECT GUTENBERG EBOOK")
               if start < 0 or end <= start:
                   raise SystemExit(f"Missing Project Gutenberg boundaries: {path}")
-              return raw[raw.find("\\n", start) + 1:end].strip()
+              return raw[raw.find("\n", start) + 1:end].strip()
           # Two works are used for training; the third remains fully held out.
-          train_parts = [extract("data/alice.raw.txt"), extract("data/frankenstein.raw.txt")]
-          held_out = extract("data/pride-and-prejudice.raw.txt")
-          train_text = "\\n\\n".join(train_parts) + "\\n"
-          combined = train_text + held_out + "\\n"
+          train_parts = [extract("data/alice.raw.txt"), extract("data/pride-and-prejudice.raw.txt")]
+          held_out = extract("data/frankenstein.raw.txt")
+          train_text = "\n\n".join(train_parts) + "\n"
+          combined = train_text + held_out + "\n"
           Path("data/quality-experiment.txt").write_text(combined, encoding="utf-8")
           fraction = len(held_out) / len(combined)
           Path("artifacts/validation-fraction.txt").write_text(str(fraction), encoding="ascii")
@@ -112,12 +112,12 @@ jobs:
           from pathlib import Path
           for name in ("byte-baseline", "larger-context-candidate"):
               report = json.loads(Path(f"artifacts/{name}-samples.json").read_text(encoding="utf-8"))
-              print(f"\\n=== {name} ===")
+              print(f"\n=== {name} ===")
               for sample in report["samples"]:
                   print(f"PROMPT: {sample['prompt']}")
                   print(f"OUTPUT: {sample['generated_text']}")
                   print(f"DIAGNOSTICS: {sample['metrics']}")
-          print("\\nAutomated metrics are not a language-quality pass. Review all samples with the published rubric.")
+          print("\nAutomated metrics are not a language-quality pass. Review all samples with the published rubric.")
           PY
 
       - name: Upload experiment evidence

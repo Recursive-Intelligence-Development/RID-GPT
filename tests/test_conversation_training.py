@@ -170,3 +170,27 @@ def test_instruction_tuning_resume_is_bitwise_reproducible(tmp_path):
     )
     assert weights(restored) == weights(full)
     assert optimizer.step_count == full_optimizer.step_count == 4
+
+
+def test_prepared_train_and_validation_files_can_be_used_directly(tmp_path):
+    source = tmp_path / "source.jsonl"
+    _write_dataset(source)
+    prepared = tmp_path / "prepared"
+    cli.main([
+        "prepare-corpus", "--input", str(source), "--output-dir", str(prepared),
+        "--validation-fraction", "0.25", "--seed", "43",
+    ])
+    checkpoint = tmp_path / "prepared.training.json"
+    run_dir = tmp_path / "prepared-run"
+    cli.main([
+        "train", "--text", str(prepared / "train.jsonl"),
+        "--validation-text", str(prepared / "validation.jsonl"),
+        "--data-format", "conversations",
+        "--checkpoint", str(checkpoint), "--run-dir", str(run_dir),
+        "--steps", "1", "--batch-size", "1", "--context-length", "4",
+        "--model-dim", "8", "--heads", "2", "--layers", "1",
+        "--checkpoint-every", "1", "--seed", "43",
+    ])
+    manifest = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
+    assert manifest["details"]["data_format"] == "conversations"
+    assert manifest["details"]["corpus_stats"]["validation"]["records"] == 1

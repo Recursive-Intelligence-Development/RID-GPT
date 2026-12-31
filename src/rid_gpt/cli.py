@@ -143,12 +143,15 @@ def train_main(argv=None):
         )
 
     def checkpoint_callback(current_model, current_optimizer, step):
-        if step % args.checkpoint_every == 0:
+        checkpoint_written = step % args.checkpoint_every == 0
+        # Log first: if the durable checkpoint write fails, resume truncates
+        # this uncommitted metric. A committed checkpoint can never lack its log.
+        run.log(step, checkpoint_written=checkpoint_written)
+        if checkpoint_written:
             save_training_checkpoint(
                 current_model, current_optimizer, args.checkpoint,
                 global_step=step, run_metadata=metadata,
             )
-        run.log(step, checkpoint_written=(step % args.checkpoint_every == 0))
 
     history = train(
         model, training_text, steps=args.steps, batch_size=args.batch_size,

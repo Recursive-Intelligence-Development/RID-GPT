@@ -71,6 +71,9 @@ def test_cli_trains_and_evaluates_assistant_only_conversation_objective(tmp_path
     report = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
     assert report["summary"]["global_step"] == 1
     assert report["summary"]["validation_loss"] >= 0
+    assert report["details"]["data_format"] == "conversations"
+    assert report["details"]["training_bytes"] > 4
+    assert report["details"]["corpus_stats"]["records"] == 4
     metadata = json.loads(checkpoint.read_text(encoding="utf-8"))["run_metadata"]
     assert metadata["data_format"] == "conversations"
     assert metadata["corpus_stats"]["records"] == 4

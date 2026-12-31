@@ -27,7 +27,7 @@ RID-GPT is a trainable UTF-8 byte-level causal Transformer implemented with RIDP
 
 - The CLI supports local checkpoint generation without web credentials.
 - `/help`, `/clear`, and `/exit` work without an API key.
-- Optional web-backed chat uses a bounded Tavily adapter and prints source URLs. Without a checkpoint, answers are attributed to Tavily; with a checkpoint, the model generates from retrieved evidence.
+- Optional web access is invoked explicitly with `/search <query>` and uses a bounded Tavily adapter that prints source URLs. Ordinary messages never trigger a web request. Without a checkpoint, search answers are attributed to Tavily; with a checkpoint, the model generates from retrieved evidence.
 - Autonomous model-selected tool calling and arbitrary command execution are not implemented.
 
 ## Website and inference API

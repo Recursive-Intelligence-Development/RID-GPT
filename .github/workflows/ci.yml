@@ -120,6 +120,7 @@ jobs:
 
       - name: Test Windows installer on a clean runner
         shell: pwsh
+        working-directory: source
         env:
           RID_GPT_RELEASE_BASE_URL: http://127.0.0.1:8766
         run: |

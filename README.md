@@ -17,22 +17,22 @@ This is a compact trainable baseline, not a pretrained general-purpose assistant
 
 ## Web-backed chatbot
 
-RID-GPT's current web-backed chat uses a bounded Tavily search adapter and returns source snippets and URLs. It does not yet provide autonomous model-selected tool calling. The adapter currently uses Tavily:
+RID-GPT defaults to local checkpoint generation. It does not send ordinary messages to a search provider automatically. To request internet access, set a Tavily API key and use the explicit `/search` command:
 
 ```bash
 export TAVILY_API_KEY="your-tavily-api-key"
-rid-gpt-chat
+RIDGPT
 ```
 
-Without a checkpoint, the chatbot runs in web-answer bootstrap mode and labels Tavily's answer as such. With a checkpoint, it includes retrieved evidence in the model prompt and labels the response as RID-GPT-generated. Model-generated factual answers still require evaluation against their cited sources.
+Inside the session, enter `/search current RIDPy documentation`. The CLI returns source URLs. Without a checkpoint, the answer is attributed to Tavily; with a checkpoint, retrieved evidence is passed to RID-GPT for generation. Autonomous model-selected tool calling is not implemented, and web content is treated as untrusted input.
 
-For local-only generation, pass a trained checkpoint and leave `TAVILY_API_KEY` unset:
+For local generation, pass a trained checkpoint. No web key is required:
 
 ```bash
 RIDGPT --checkpoint checkpoints/run-a.json
 ```
 
-The interactive CLI starts without an API key. Use `/help`, `/clear`, and `/exit`; web-backed questions require `TAVILY_API_KEY`, while local generation requires a checkpoint. No external model provider is silently substituted.
+The interactive CLI starts without an API key. Use `/help`, `/clear`, `/search <query>`, and `/exit`. If no checkpoint is loaded, ordinary messages explain how to train/load one or explicitly request web search. No external model provider is silently substituted.
 
 ## Train and resume
 

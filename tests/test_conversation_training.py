@@ -83,3 +83,37 @@ def test_cli_trains_and_evaluates_assistant_only_conversation_objective(tmp_path
     ])
     result = json.loads(evaluation.read_text(encoding="utf-8"))
     assert result["held_out"]["objective"] == "assistant-token-only"
+
+
+def test_fixed_reference_benchmark_saves_metrics_and_review_criteria(tmp_path):
+    from rid_gpt.config import GPTConfig
+    from rid_gpt.model import GPTLanguageModel
+    from rid_gpt.checkpoint import save_checkpoint
+
+    model = GPTLanguageModel(GPTConfig(
+        context_length=8, model_dim=8, heads=2, layers=1,
+        feedforward_dim=16, memory_limit_bytes=64 * 1024 * 1024, seed=31,
+    ))
+    checkpoint = tmp_path / "benchmark-model.json"
+    save_checkpoint(model, checkpoint)
+    cases = tmp_path / "benchmark.jsonl"
+    cases.write_text(
+        json.dumps({
+            "id": "definition-1", "category": "definitions",
+            "prompt": "Define RID.", "reference": "RID is an AI framework.",
+            "required_terms": ["AI", "framework"],
+            "criteria": "Check that the answer identifies RID as a model-development framework.",
+        }) + "\n",
+        encoding="utf-8",
+    )
+    report_path = tmp_path / "benchmark-report.json"
+    cli.main([
+        "evaluate", "--checkpoint", str(checkpoint),
+        "--benchmark", str(cases), "--output", str(report_path),
+        "--max-new-tokens", "3",
+    ])
+    report = json.loads(report_path.read_text(encoding="utf-8"))["reference_benchmark"]
+    assert report["case_count"] == 1
+    assert report["samples"][0]["criteria"].startswith("Check that")
+    assert "mean_token_f1" in report
+    assert "limitations" in report

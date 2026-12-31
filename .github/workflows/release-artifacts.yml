@@ -63,6 +63,18 @@ jobs:
           sha256sum * > SHA256SUMS
           sha256sum --check SHA256SUMS
 
+      - name: Verify packaged Linux installer against bundled wheel
+        working-directory: source
+        run: |
+          export HOME="$(mktemp -d)"
+          export XDG_DATA_HOME="$HOME/.local/share"
+          export RIDGPT_PACKAGE_SPEC="$(realpath release-artifacts/*.whl)"
+          bash release-artifacts/install.sh
+          "$HOME/.local/bin/RIDGPT" --help
+          "$HOME/.local/bin/ridgpt" --help
+          "$HOME/.local/bin/rid-gpt" --help
+          (cd release-artifacts && sha256sum --check SHA256SUMS)
+
       - name: Upload verified release artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -70,3 +82,36 @@ jobs:
           path: source/release-artifacts/*
           if-no-files-found: error
           retention-days: 30
+
+  windows-installer:
+    needs: build-verify
+    runs-on: windows-latest
+    steps:
+      - name: Download packaged release bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: rid-gpt-release-artifacts-${{ github.sha }}
+          path: release-artifacts
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Verify packaged Windows installer against bundled wheel
+        shell: pwsh
+        run: |
+          $Wheel = (Resolve-Path (Get-ChildItem release-artifacts -Filter "*.whl" | Select-Object -First 1).FullName).Path
+          $env:RIDGPT_PACKAGE_SPEC = $Wheel
+          ./release-artifacts/install.ps1
+          $Scripts = Join-Path $env:LOCALAPPDATA "RID-GPT/venv/Scripts"
+          foreach ($CommandName in @("RIDGPT", "ridgpt", "rid-gpt")) {
+              $Command = Join-Path $Scripts "$CommandName.exe"
+              if (-not (Test-Path $Command)) { throw "Missing installed command: $Command" }
+              & $Command --help
+              if ($LASTEXITCODE -ne 0) { throw "Command failed: $Command" }
+          }
+          Get-Content release-artifacts/SHA256SUMS | ForEach-Object {
+              $Parts = $_ -split "  ", 2
+              $Actual = (Get-FileHash (Join-Path release-artifacts $Parts[1]) -Algorithm SHA256).Hash.ToLower()
+              if ($Actual -ne $Parts[0]) { throw "Checksum mismatch: $($Parts[1])" }
+          }

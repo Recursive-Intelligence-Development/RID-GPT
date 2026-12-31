@@ -5,21 +5,28 @@ import hashlib
 import json
 from pathlib import Path
 
-from .checkpoint import load_checkpoint, save_checkpoint
+from .checkpoint import (
+    load_checkpoint, load_training_checkpoint, save_checkpoint, save_training_checkpoint,
+)
 from .config import GPTConfig
 from .data import split_text
 from .evaluation import evaluate, perplexity
 from .generation import generate
+from .generation_evaluation import evaluate_prompts
 from .model import GPTLanguageModel
+from .runs import TrainingRun
 from .tokenizer import ByteTokenizer
 from .training import train
 
 
 def train_main(argv=None):
-    parser = argparse.ArgumentParser(description="Train and evaluate a small RID-GPT language model")
-    parser.add_argument("--text", required=True, help="UTF-8 corpus file; split contiguously into train and validation")
-    parser.add_argument("--checkpoint", default="checkpoints/rid-gpt.json")
-    parser.add_argument("--steps", type=int, default=100)
+    parser = argparse.ArgumentParser(description="Train or resume a RID-GPT model")
+    parser.add_argument("--text", required=True, help="UTF-8 corpus file")
+    parser.add_argument("--checkpoint", default="checkpoints/rid-gpt.training.json")
+    parser.add_argument("--run-dir", help="Run directory; defaults to runs/<corpus-hash-prefix>-seed<seed>")
+    parser.add_argument("--resume", action="store_true", help="Resume model, Adam moments and global step")
+    parser.add_argument("--checkpoint-every", type=int, default=50)
+    parser.add_argument("--steps", type=int, default=100, help="Additional steps to execute")
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--context-length", type=int, default=32)
     parser.add_argument("--model-dim", type=int, default=32)
@@ -30,53 +37,84 @@ def train_main(argv=None):
     parser.add_argument("--evaluation-batches", type=int, default=8)
     parser.add_argument("--seed", type=int, default=17)
     args = parser.parse_args(argv)
+    if args.checkpoint_every <= 0:
+        parser.error("--checkpoint-every must be positive")
 
     corpus_path = Path(args.text)
-    corpus_text = corpus_path.read_text(encoding="utf-8")
+    corpus_bytes = corpus_path.read_bytes()
+    corpus_text = corpus_bytes.decode("utf-8")
     training_text, validation_text = split_text(corpus_text, args.validation_fraction)
+    tokenizer = ByteTokenizer()
     config = GPTConfig(
         context_length=args.context_length, model_dim=args.model_dim,
-        heads=args.heads, layers=args.layers,
-        feedforward_dim=args.model_dim * 2, seed=args.seed,
+        heads=args.heads, layers=args.layers, feedforward_dim=args.model_dim * 2, seed=args.seed,
     )
-    tokenizer = ByteTokenizer()
     if len(tokenizer.encode(training_text)) <= config.context_length:
         parser.error("training portion must contain more bytes than --context-length")
     if len(tokenizer.encode(validation_text)) <= config.context_length:
         parser.error("validation portion must contain more bytes than --context-length")
+    hyperparameters = {
+        "batch_size": args.batch_size, "learning_rate": args.learning_rate,
+        "validation_fraction": args.validation_fraction,
+        "evaluation_batches": args.evaluation_batches,
+    }
+    run_dir = args.run_dir or f"runs/{hashlib.sha256(corpus_bytes).hexdigest()[:12]}-seed{args.seed}"
+    if args.resume:
+        model, optimizer, start_step, saved_metadata = load_training_checkpoint(args.checkpoint)
+        if model.config.to_dict() != config.to_dict():
+            parser.error("resume model configuration differs from checkpoint")
+        if saved_metadata.get("hyperparameters") != hyperparameters or saved_metadata.get("seed") != args.seed:
+            parser.error("resume hyperparameters or seed differ from checkpoint")
+    else:
+        model = GPTLanguageModel(config)
+        from rid_v3.optim import Adam
+        optimizer = Adam(model.parameters(), learning_rate=args.learning_rate)
+        start_step = 0
+    metadata = {
+        "corpus_sha256": hashlib.sha256(corpus_bytes).hexdigest(),
+        "training_bytes": len(tokenizer.encode(training_text)),
+        "validation_bytes": len(tokenizer.encode(validation_text)),
+        "config": config.to_dict(),
+        "hyperparameters": hyperparameters,
+        "seed": args.seed,
+    }
+    run = TrainingRun(
+        run_dir, corpus_bytes=corpus_bytes, config=config.to_dict(),
+        hyperparameters=hyperparameters, seed=args.seed, resume=args.resume,
+    )
 
-    model = GPTLanguageModel(config)
+    def checkpoint_callback(current_model, current_optimizer, step):
+        if step % args.checkpoint_every == 0:
+            save_training_checkpoint(
+                current_model, current_optimizer, args.checkpoint,
+                global_step=step, run_metadata=metadata,
+            )
+        run.log(step, checkpoint_written=(step % args.checkpoint_every == 0))
+
     history = train(
         model, training_text, steps=args.steps, batch_size=args.batch_size,
         learning_rate=args.learning_rate, seed=args.seed,
         validation_text=validation_text, evaluation_batches=args.evaluation_batches,
+        optimizer=optimizer, start_step=start_step, checkpoint_callback=checkpoint_callback,
     )
     validation_loss = evaluate(
         model, validation_text, batch_size=args.batch_size,
         batches=args.evaluation_batches, seed=args.seed + 10_000,
     )
-    save_checkpoint(model, args.checkpoint)
-    report = {
-        "format": "rid-gpt-training-report-v1",
-        "corpus_sha256": hashlib.sha256(corpus_text.encode("utf-8")).hexdigest(),
-        "training_bytes": len(tokenizer.encode(training_text)),
-        "validation_bytes": len(tokenizer.encode(validation_text)),
-        "config": config.to_dict(),
-        "steps": args.steps,
-        "batch_size": args.batch_size,
-        "learning_rate": args.learning_rate,
-        "validation_fraction": args.validation_fraction,
-        "evaluation_batches": args.evaluation_batches,
-        "seed": args.seed,
-        "final_training_loss": history[-1],
-        "validation_loss": validation_loss,
-        "validation_perplexity": perplexity(validation_loss),
-    }
-    report_path = Path(args.checkpoint).with_suffix(Path(args.checkpoint).suffix + ".training.json")
-    report_path.parent.mkdir(parents=True, exist_ok=True)
-    report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    print(f"saved checkpoint: {args.checkpoint}")
-    print(f"saved training report: {report_path}")
+    save_training_checkpoint(
+        model, optimizer, args.checkpoint,
+        global_step=optimizer.step_count, run_metadata=metadata,
+    )
+    save_checkpoint(model, Path(args.checkpoint).with_suffix(".inference.json"))
+    run.finish(
+        global_step=optimizer.step_count,
+        final_training_loss=history[-1],
+        validation_loss=validation_loss,
+        validation_perplexity=perplexity(validation_loss),
+        resumable_checkpoint=str(args.checkpoint),
+    )
+    print(f"saved resumable checkpoint: {args.checkpoint}")
+    print(f"run directory: {run_dir}")
     print(f"held-out loss={validation_loss:.6f} perplexity={perplexity(validation_loss):.4f}")
 
 
@@ -93,33 +131,50 @@ def generate_main(argv=None):
 
 
 def evaluate_main(argv=None):
-    parser = argparse.ArgumentParser(description="Evaluate a RID-GPT checkpoint on held-out UTF-8 text")
+    parser = argparse.ArgumentParser(description="Evaluate a RID-GPT checkpoint")
     parser.add_argument("--checkpoint", required=True)
-    parser.add_argument("--text", required=True, help="Held-out UTF-8 evaluation corpus")
+    parser.add_argument("--text", help="Held-out UTF-8 corpus for next-token loss")
+    parser.add_argument("--prompts", help="UTF-8 file containing one generation prompt per line")
+    parser.add_argument("--output", default="evaluation-report.json")
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--batches", type=int, default=8)
     parser.add_argument("--seed", type=int, default=10000)
+    parser.add_argument("--max-new-tokens", type=int, default=96)
     args = parser.parse_args(argv)
+    if not args.text and not args.prompts:
+        parser.error("provide --text and/or --prompts")
     model = load_checkpoint(args.checkpoint)
-    loss = evaluate(
-        model, Path(args.text).read_text(encoding="utf-8"),
-        batch_size=args.batch_size, batches=args.batches, seed=args.seed,
-    )
-    print(f"held-out loss: {loss:.6f}")
-    print(f"perplexity: {perplexity(loss):.4f}")
+    report = {"format": "rid-gpt-evaluation-suite-v1", "checkpoint": args.checkpoint}
+    if args.text:
+        loss = evaluate(
+            model, Path(args.text).read_text(encoding="utf-8"),
+            batch_size=args.batch_size, batches=args.batches, seed=args.seed,
+        )
+        report["held_out"] = {"loss": loss, "perplexity": perplexity(loss)}
+        print(f"held-out loss: {loss:.6f}; perplexity: {perplexity(loss):.4f}")
+    if args.prompts:
+        prompts = [line.strip() for line in Path(args.prompts).read_text(encoding="utf-8").splitlines() if line.strip()]
+        generation_report = evaluate_prompts(
+            model, prompts, max_new_tokens=args.max_new_tokens,
+        )
+        report["generation"] = generation_report
+        for sample in generation_report["samples"]:
+            print(f"\nPrompt: {sample['prompt']}\nCompletion: {sample['completion']}")
+    destination = Path(args.output)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"saved evaluation report: {destination}")
 
 
 def chat_main(argv=None):
     """Run an interactive internet-backed RID-GPT chat session."""
     from .chat import RIDChatbot
     from .web_search import TavilySearchProvider, WebSearchError
-
     parser = argparse.ArgumentParser(description="Chat with RID-GPT using current web search results")
     parser.add_argument("--checkpoint", help="Optional trained RID-GPT checkpoint for model-generated answers")
     parser.add_argument("--max-results", type=int, default=5)
     parser.add_argument("--max-new-tokens", type=int, default=160)
     args = parser.parse_args(argv)
-
     model = load_checkpoint(args.checkpoint) if args.checkpoint else None
     chatbot = RIDChatbot(
         TavilySearchProvider(), model=model,
@@ -127,7 +182,6 @@ def chat_main(argv=None):
     )
     mode = "trained RID-GPT model + web evidence" if model else "Tavily web-answer bootstrap"
     print(f"RID-GPT ({mode}). Ask a question; /help for commands, /exit to quit.")
-
     while True:
         try:
             question = input("\nYou> ").strip()
@@ -153,10 +207,8 @@ def chat_main(argv=None):
             print(f"RID-GPT search error: {exc}")
             continue
         source_label = {
-            "rid-gpt": "RID-GPT model",
-            "tavily": "Tavily web answer",
-            "retrieval": "retrieved source excerpts",
-            "none": "no supporting evidence",
+            "rid-gpt": "RID-GPT model", "tavily": "Tavily web answer",
+            "retrieval": "retrieved source excerpts", "none": "no supporting evidence",
         }.get(response.answer_source, response.answer_source)
         print(f"\nRID-GPT ({source_label})> {response.answer}")
         if response.sources:
@@ -168,27 +220,22 @@ def chat_main(argv=None):
 def main(argv=None):
     """Unified RID-GPT CLI: chat, train, generate, and evaluate."""
     parser = argparse.ArgumentParser(
-        prog="rid-gpt",
-        description="RID-GPT — a language-model CLI built with RIDPy",
+        prog="rid-gpt", description="RID-GPT — a language-model CLI built with RIDPy",
         epilog=(
-            "Examples:\n"
-            "  rid-gpt chat\n"
+            "Examples:\n  rid-gpt chat\n"
             "  rid-gpt train --text data/corpus.txt --steps 500\n"
-            "  rid-gpt generate --checkpoint checkpoints/rid-gpt.json --prompt 'Hello'\n"
-            "  rid-gpt evaluate --checkpoint checkpoints/rid-gpt.json --text data/held-out.txt"
-        ),
-        formatter_class=argparse.RawDescriptionHelpFormatter,
+            "  rid-gpt train --text data/corpus.txt --resume --steps 200\n"
+            "  rid-gpt generate --checkpoint checkpoints/rid-gpt.inference.json --prompt 'Hello'\n"
+            "  rid-gpt evaluate --checkpoint checkpoints/rid-gpt.inference.json --prompts data/prompts.txt"
+        ), formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
-    subparsers.add_parser("chat", help="start an interactive web-backed chat session", add_help=False)
-    subparsers.add_parser("train", help="train a model and write a reproducibility report", add_help=False)
-    subparsers.add_parser("generate", help="generate text from a checkpoint", add_help=False)
-    subparsers.add_parser("evaluate", help="evaluate a checkpoint on held-out text", add_help=False)
+    for name, help_text in (
+        ("chat", "start an interactive web-backed chat session"),
+        ("train", "train or resume a model and write a reproducibility run"),
+        ("generate", "generate text from a checkpoint"),
+        ("evaluate", "run held-out and prompt-based evaluation"),
+    ):
+        subparsers.add_parser(name, help=help_text, add_help=False)
     args, remainder = parser.parse_known_args(argv)
-    commands = {
-        "chat": chat_main,
-        "train": train_main,
-        "generate": generate_main,
-        "evaluate": evaluate_main,
-    }
-    commands[args.command](remainder)
+    {"chat": chat_main, "train": train_main, "generate": generate_main, "evaluate": evaluate_main}[args.command](remainder)

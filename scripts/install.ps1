@@ -28,7 +28,12 @@ if ($LASTEXITCODE -ne 0 -or $Version -notmatch "^3\.(10|11|12|13|14)$") {
     Stop-Install "Python 3.10–3.14 is required; found $Version."
 }
 
-$Url = "https://github.com/$Repo/releases/latest/download/$Asset"
+$ReleaseBase = if ($env:RID_GPT_RELEASE_BASE_URL) {
+    $env:RID_GPT_RELEASE_BASE_URL.TrimEnd("/")
+} else {
+    "https://github.com/$Repo/releases/latest/download"
+}
+$Url = "$ReleaseBase/$Asset"
 try {
     Invoke-WebRequest -Uri $Url -OutFile $Archive
 } catch {

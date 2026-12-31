@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import re
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -43,15 +42,6 @@ def test_website_has_unique_element_ids():
     assert not duplicates, f"Duplicate HTML IDs: {duplicates}"
 
 
-def test_javascript_element_references_exist_in_page():
-    parser = parse_page()
-    html_ids = set(parser.ids)
-    source = (WEB / "app.js").read_text(encoding="utf-8")
-    referenced_ids = set(re.findall(r'\$\("([^"]+)"\)', source))
-    missing = sorted(referenced_ids - html_ids)
-    assert not missing, f"JavaScript references missing HTML IDs: {missing}"
-
-
 def test_local_web_assets_exist():
     parser = parse_page()
     missing = [asset for asset in parser.assets if not (WEB / asset).is_file()]
@@ -59,31 +49,36 @@ def test_local_web_assets_exist():
 
 
 def test_page_uses_external_event_listeners_not_inline_handlers():
+    assert not parse_page().inline_handlers
+
+
+def test_website_is_cli_first_and_documents_launch_command():
+    source = (WEB / "index.html").read_text(encoding="utf-8")
+    assert "A CLI-FIRST LANGUAGE MODEL" in source
+    assert "RIDGPT" in source
+    assert "YOUR TERMINAL" in source
+    assert "INFERENCE ENDPOINT REQUIRED" not in source
+
+
+def test_website_documents_platform_installers_and_release_state():
+    source = (WEB / "index.html").read_text(encoding="utf-8")
+    assert "install.sh" in source
+    assert "install.ps1" in source
+    assert "FIRST RELEASE PENDING" in source
+    assert "Not published yet" in source
+
+
+def test_website_keeps_capability_and_first_run_limits_accurate():
+    source = (WEB / "index.html").read_text(encoding="utf-8")
+    assert "No pretrained weights are bundled" in source
+    assert "TAVILY_API_KEY" in source
+    assert "under active development" in source.lower()
+
+
+def test_website_does_not_load_the_retired_browser_chat_client():
     parser = parse_page()
-    assert not parser.inline_handlers
-
-
-def test_chat_client_keeps_model_output_as_text():
-    source = (WEB / "app.js").read_text(encoding="utf-8")
-    assert 'pending.querySelector(".bubble").textContent = data.answer' in source
-    assert "innerHTML" not in source
-
-def test_connection_settings_are_keyboard_submittable():
+    assert "app.js" not in parser.assets
     source = (WEB / "index.html").read_text(encoding="utf-8")
-    script = (WEB / "app.js").read_text(encoding="utf-8")
-    assert '<form class="settings-panel hidden" id="settings-panel"' in source
-    assert 'id="save-api" type="submit"' in source
-    assert 'settings.addEventListener("submit"' in script
-    assert 'event.key === "Escape"' in script
-
-def test_mobile_layout_exposes_new_conversation_control():
-    source = (WEB / "index.html").read_text(encoding="utf-8")
-    script = (WEB / "app.js").read_text(encoding="utf-8")
-    assert 'id="mobile-new-chat"' in source
-    assert '$("mobile-new-chat").addEventListener("click", resetConversation)' in script
-
-
-def test_new_conversation_cancels_in_flight_generation():
-    source = (WEB / "app.js").read_text(encoding="utf-8")
-    assert "activeController.abort()" in source
-    assert "if (chatController === controller)" in source
+    assert "New session" not in source
+    assert "settings-panel" not in source
+    assert "chat-form" not in source

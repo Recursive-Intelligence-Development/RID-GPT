@@ -48,7 +48,7 @@ jobs:
         run: |
           mkdir -p data artifacts
           curl --fail --location --silent --show-error https://www.gutenberg.org/cache/epub/11/pg11.txt --output data/alice.raw.txt
-          curl --fail --location --silent --show-error https://www.gutenberg.org/cache/epub/84/pg84.txt --output data/frankenstein.raw.txt
+          curl --fail --location --silent --show-error https://www.gutenberg.org/cache/epub/1952/pg1952.txt --output data/yellow-wallpaper.raw.txt
           curl --fail --location --silent --show-error https://www.gutenberg.org/cache/epub/1342/pg1342.txt --output data/pride-and-prejudice.raw.txt
           python - <<'PY'
           from pathlib import Path
@@ -59,9 +59,9 @@ jobs:
               if start < 0 or end <= start:
                   raise SystemExit(f"Missing Project Gutenberg boundaries: {path}")
               return raw[raw.find("\n", start) + 1:end].strip()
-          # Two works are used for training; the third remains fully held out.
+          # Two novels are used for training; a shorter third work remains fully held out.
           train_parts = [extract("data/alice.raw.txt"), extract("data/pride-and-prejudice.raw.txt")]
-          held_out = extract("data/frankenstein.raw.txt")
+          held_out = extract("data/yellow-wallpaper.raw.txt")
           train_text = "\n\n".join(train_parts) + "\n"
           combined = train_text + held_out + "\n"
           Path("data/quality-experiment.txt").write_text(combined, encoding="utf-8")

@@ -83,7 +83,9 @@ jobs:
 
       - name: Check website JavaScript syntax
         working-directory: source
-        run: node --check web/scripts.js
+        run: |
+          node --check web/scripts.js
+          node --check web/app.js
 
       - name: Run tests
         working-directory: source

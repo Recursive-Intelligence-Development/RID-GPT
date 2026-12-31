@@ -24,6 +24,12 @@ URL="$RELEASE_BASE/$ASSET"
 printf 'Downloading RID-GPT package…\n'
 curl --fail --location --silent --show-error "$URL" --output "$TMP_DIR/$ASSET" ||
   fail "Could not download $ASSET. Confirm that the latest GitHub Release includes this asset."
+curl --fail --location --silent --show-error "$RELEASE_BASE/SHA256SUMS" --output "$TMP_DIR/SHA256SUMS" ||
+  fail "Could not download SHA256SUMS from the release."
+EXPECTED="$(awk '$2 == "rid_gpt-0.1.0.tar.gz" {print $1; exit}' "$TMP_DIR/SHA256SUMS")"
+[[ "$EXPECTED" =~ ^[[:xdigit:]]{64}$ ]] || fail "Release checksum for $ASSET is missing or malformed."
+ACTUAL="$(sha256sum "$TMP_DIR/$ASSET" | awk '{print $1}')"
+[[ "$ACTUAL" == "$EXPECTED" ]] || fail "SHA-256 verification failed for $ASSET."
 
 mkdir -p "$INSTALL_ROOT" "$BIN_DIR"
 "$PYTHON" -m venv "$VENV"

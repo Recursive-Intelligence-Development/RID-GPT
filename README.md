@@ -15,7 +15,7 @@ This is a compact trainable baseline, not a pretrained general-purpose assistant
 
 ## Web-backed chatbot
 
-RID-GPT uses its bounded Tavily adapter to call a web-search provider and return source snippets and URLs. The search adapter currently uses Tavily:
+RID-GPT's current web-backed chat uses a bounded Tavily search adapter and returns source snippets and URLs. It does not yet provide autonomous model-selected tool calling. The adapter currently uses Tavily:
 
 ```bash
 export TAVILY_API_KEY="your-tavily-api-key"
@@ -23,6 +23,14 @@ rid-gpt-chat
 ```
 
 Without a checkpoint, the chatbot runs in web-answer bootstrap mode and labels Tavily's answer as such. With a checkpoint, it includes retrieved evidence in the model prompt and labels the response as RID-GPT-generated. Model-generated factual answers still require evaluation against their cited sources.
+
+For local-only generation, pass a trained checkpoint and leave `TAVILY_API_KEY` unset:
+
+```bash
+RIDGPT --checkpoint checkpoints/run-a.json
+```
+
+The interactive CLI starts without an API key. Use `/help`, `/clear`, and `/exit`; web-backed questions require `TAVILY_API_KEY`, while local generation requires a checkpoint. No external model provider is silently substituted.
 
 ## Train and resume
 
@@ -69,17 +77,23 @@ GitHub Actions downloads Project Gutenberg eBook 11 (*Alice's Adventures in Wond
 
 ## Framework boundary
 
-RID-GPT uses RIDPy for tensor, neural-network, and autodiff primitives. The Tavily integration, chat orchestration, tokenizer, model, training, evaluation, and interface belong here. **Never put RID-GPT implementation files into the official RID repository.**
+RID-GPT consumes the published RIDPy package for tensor, neural-network, and autodiff primitives. The tokenizer, model architecture, training, evaluation, chat orchestration, Tavily adapter, inference API, website, and installers are maintained here. **Never put RID-GPT implementation files into the official RID repository.**
 
-CI installs the published RIDPy package from PyPI and verifies the tensor, neural-network, and autodiff APIs used by RID-GPT.
+CI installs RIDPy from PyPI and verifies the public runtime APIs used by this project.
 
-## Install
+## Install from source
 
-After RIDPy 3.1.0 is published:
+```bash
+python -m pip install .
+```
+
+For development and tests:
 
 ```bash
 python -m pip install -e ".[dev]"
 ```
+
+The Linux and Windows release installers are published as GitHub Release assets. Until the first release exists, their `releases/latest/download` URLs are intentionally not live.
 
 ## Verification
 

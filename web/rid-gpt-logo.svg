@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+<title id="title">RID-GPT robot mascot</title>
+<defs>
+ <linearGradient id="shell" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".48" stop-color="#dcecff"/><stop offset="1" stop-color="#4b9dff"/></linearGradient>
+ <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#12e7ff"/><stop offset="1" stop-color="#0876ff"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<path d="M86 300C40 352 43 432 112 459c58 23 144-8 229-60" fill="none" stroke="url(#blue)" stroke-width="17" stroke-linecap="round"/>
+<path d="M356 53C413 26 458 17 490 23" fill="none" stroke="#168cff" stroke-width="7" stroke-linecap="round"/>
+<path d="M169 154C183 86 238 57 303 64c66 7 112 48 126 111" fill="none" stroke="url(#shell)" stroke-width="22" stroke-linecap="round"/>
+<path d="M145 188c-31-10-51 11-51 47v45c0 34 18 52 48 49l22-4V194z" fill="url(#shell)" stroke="#72b8ff" stroke-width="8"/>
+<path d="M366 156c61 9 99 55 99 118 0 75-49 126-118 138l-1 57-60-65H216c-68-7-111-56-111-125 0-77 53-129 133-129h93c14 0 25 2 35 6z" fill="url(#shell)" stroke="#8fc7ff" stroke-width="8" stroke-linejoin="round"/>
+<path d="M172 205c23-38 64-57 115-57h38c62 0 101 35 101 88v35c0 46-37 77-94 77H208c-57 0-90-30-90-78v-9c0-23 18-43 54-56z" fill="#030b18" stroke="#0c2340" stroke-width="7"/>
+<g filter="url(#glow)" fill="none" stroke="url(#blue)" stroke-width="18" stroke-linecap="round"><path d="M199 258c13-22 28-33 43-33s30 11 43 33"/><path d="M326 258c13-22 28-33 43-33s30 11 43 33"/></g>
+<path d="M115 220c-12 11-18 27-18 47v18c0 21 8 36 22 45" fill="none" stroke="#087eff" stroke-width="9" stroke-linecap="round"/>
+<path d="M458 220c12 10 17 24 17 43v18c0 19-6 33-17 43" fill="none" stroke="#087eff" stroke-width="9" stroke-linecap="round"/>
+</svg>

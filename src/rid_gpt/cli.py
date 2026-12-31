@@ -38,7 +38,7 @@ def prepare_corpus_main(argv=None):
         path = destination / name
         temporary = path.with_suffix(path.suffix + ".tmp")
         temporary.write_text(
-            "".join(json.dumps(record, ensure_ascii=False, sort_keys=True) + "\\n" for record in subset),
+            "".join(json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n" for record in subset),
             encoding="utf-8",
         )
         temporary.replace(path)
@@ -49,7 +49,7 @@ def prepare_corpus_main(argv=None):
         "outputs": outputs,
     }
     manifest_path = destination / "manifest.json"
-    manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\\n", encoding="utf-8")
+    manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"prepared {len(records)} unique conversations in {destination}")
 
 

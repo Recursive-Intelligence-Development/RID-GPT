@@ -127,7 +127,7 @@ def train_main(argv=None):
         "validation_bytes": len(tokenizer.encode(validation_text)),
         "config": config.to_dict(),
         "hyperparameters": hyperparameters,
-        "seed": args.seed,
+        "seed": args.seed, "data_format": args.data_format, "corpus_stats": corpus_stats,
     }
     run = TrainingRun(
         run_dir, corpus_bytes=corpus_bytes, config=config.to_dict(),
@@ -149,10 +149,12 @@ def train_main(argv=None):
         learning_rate=args.learning_rate, seed=args.seed,
         validation_text=validation_text, evaluation_batches=args.evaluation_batches,
         optimizer=optimizer, start_step=start_step, checkpoint_callback=checkpoint_callback,
+        target_mask=training_mask, validation_target_mask=validation_mask,
     )
     validation_loss = evaluate(
         model, validation_text, batch_size=args.batch_size,
         batches=args.evaluation_batches, seed=args.seed + 10_000,
+        target_mask=validation_mask,
     )
     save_training_checkpoint(
         model, optimizer, args.checkpoint,

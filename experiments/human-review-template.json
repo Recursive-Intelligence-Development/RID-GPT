@@ -1,0 +1,43 @@
+{
+  "format": "rid-gpt-human-review-v1",
+  "checkpoint_sha256": "",
+  "source_commit": "",
+  "corpus_sha256": "",
+  "prompt_suite": "",
+  "decoding": {
+    "strategy": "",
+    "temperature": null,
+    "top_k": null,
+    "seed": null
+  },
+  "reviewers": [
+    {
+      "reviewer_id": "reviewer-1",
+      "samples": []
+    },
+    {
+      "reviewer_id": "reviewer-2",
+      "samples": []
+    }
+  ],
+  "sample_schema": {
+    "prompt_id": "",
+    "generated_text": "",
+    "scores": {
+      "relevance": null,
+      "readability": null,
+      "coherence": null,
+      "task_fulfilment": null,
+      "grounding": null
+    },
+    "critical_failures": [],
+    "evidence_or_notes": ""
+  },
+  "decision": {
+    "status": "not-reviewed",
+    "samples_meeting_threshold": null,
+    "critical_failures_resolved": false,
+    "reviewer_disagreements_resolved": false,
+    "notes": ""
+  }
+}

@@ -107,7 +107,7 @@ jobs:
           WHEEL="$(find dist -name '*.whl' -print -quit)"
           test -n "$WHEEL"
           mkdir -p "$HOME/.local/bin"
-          printf 'user-owned-command\\n' > "$HOME/.local/bin/RIDGPT"
+          printf 'user-owned-command\n' > "$HOME/.local/bin/RIDGPT"
           if RIDGPT_PACKAGE_SPEC="$PWD/$WHEEL" sh ./install.sh > collision.log 2>&1; then
             echo "Installer unexpectedly replaced an existing user command."
             exit 1

@@ -109,6 +109,37 @@ jobs:
           RIDGPT_PACKAGE_SPEC="$PWD/$WHEEL" sh ./install.sh
           "$HOME/.local/bin/RIDGPT" --help
           "$HOME/.local/bin/ridgpt" --help
+          python - <<'PY'
+          import os
+          import subprocess
+          from pathlib import Path
+
+          launcher = Path.home() / ".local" / "bin" / "RIDGPT"
+          env = os.environ.copy()
+          env.pop("TAVILY_API_KEY", None)
+
+          def run_chat(commands):
+              result = subprocess.run([str(launcher)], input=commands, text=True,
+                                      capture_output=True, env=env, timeout=30)
+              output = result.stdout + result.stderr
+              assert result.returncode == 0, output
+              assert "FIRST RUN" in output, output
+              assert "No trained RID-GPT weights were found." in output, output
+              assert "needs TAVILY_API_KEY" in output, output
+              assert "Traceback" not in output, output
+              return output
+
+          output = run_chat("/help\\n/clear\\n/exit\\n")
+          assert "/help     show this command guide" in output, output
+          assert "Conversation context cleared." in output, output
+          assert "Goodbye." in output, output
+          output = run_chat("What is new today?\\n/exit\\n")
+          assert "TAVILY_API_KEY is not configured" in output, output
+          assert "Goodbye." in output, output
+          output = run_chat("")
+          assert "Goodbye." in output, output
+          print("Linux installed first-run chat checks passed.")
+          PY
 
       - name: Test Windows installer in runner user environment
         if: runner.os == 'Windows'
@@ -121,3 +152,34 @@ jobs:
           .\install.ps1
           $launcher = Join-Path $env:LOCALAPPDATA "RID-GPT\venv\Scripts\RIDGPT.exe"
           & $launcher --help
+          @'
+          import os
+          import subprocess
+          import sys
+
+          launcher = sys.argv[1]
+          env = os.environ.copy()
+          env.pop("TAVILY_API_KEY", None)
+
+          def run_chat(commands):
+              result = subprocess.run([launcher], input=commands, text=True,
+                                      capture_output=True, env=env, timeout=30)
+              output = result.stdout + result.stderr
+              assert result.returncode == 0, output
+              assert "FIRST RUN" in output, output
+              assert "No trained RID-GPT weights were found." in output, output
+              assert "needs TAVILY_API_KEY" in output, output
+              assert "Traceback" not in output, output
+              return output
+
+          output = run_chat("/help\\n/clear\\n/exit\\n")
+          assert "/help     show this command guide" in output, output
+          assert "Conversation context cleared." in output, output
+          assert "Goodbye." in output, output
+          output = run_chat("What is new today?\\n/exit\\n")
+          assert "TAVILY_API_KEY is not configured" in output, output
+          assert "Goodbye." in output, output
+          output = run_chat("")
+          assert "Goodbye." in output, output
+          print("Windows installed first-run chat checks passed.")
+          '@ | python - $launcher

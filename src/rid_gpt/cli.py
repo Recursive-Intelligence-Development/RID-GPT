@@ -135,6 +135,12 @@ def train_main(argv=None):
     )
     if args.resume:
         run.reconcile_metrics(start_step)
+    else:
+        # Establish a durable step-zero recovery point before the first update.
+        save_training_checkpoint(
+            model, optimizer, args.checkpoint,
+            global_step=0, run_metadata=metadata,
+        )
 
     def checkpoint_callback(current_model, current_optimizer, step):
         if step % args.checkpoint_every == 0:

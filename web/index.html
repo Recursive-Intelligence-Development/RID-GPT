@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080b12">
+  <meta name="description" content="RID-GPT is a CLI-first language-model implementation built with RIDPy. Install it, run RIDGPT, and build intelligence through measured progress.">
+  <title>RID-GPT — Learn. Improve. Evolve.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/png" href="./assets/rid-gpt-robot.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="./" aria-label="RID-GPT home">
+      <img src="./assets/rid-gpt-robot.png" alt="" width="48" height="48">
+      <span>RID<span class="brand-light">-GPT</span></span>
+    </a>
+    <nav aria-label="Main navigation">
+      <a href="#about">About</a>
+      <a href="#install">Installation</a>
+      <a href="https://github.com/Recursive-Intelligence-Development/RID-GPT" target="_blank" rel="noreferrer">GitHub ↗</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">RECURSIVE INTELLIGENCE DEVELOPMENT / 001</p>
+        <div class="hero-brand">
+          <img src="./assets/rid-gpt-robot.png" alt="RID-GPT robot mascot" width="112" height="112">
+          <div><p class="motto">LEARN. IMPROVE. EVOLVE.</p><span class="product-type">A CLI-FIRST LANGUAGE MODEL</span></div>
+        </div>
+        <h1>Intelligence is <em>built,</em><br>not declared.</h1>
+        <p class="lead">RID-GPT is a language-model implementation built with RIDPy. Install it, launch it from your terminal, and measure what the model can actually do.</p>
+        <p class="local-note"><span class="live-dot"></span> TERMINAL-FIRST · NO HOSTED CHAT DASHBOARD</p>
+        <div class="hero-actions">
+          <a class="primary-link" href="#install">Get started <span>↓</span></a>
+          <a class="secondary-link" href="https://github.com/Recursive-Intelligence-Development/RID-GPT" target="_blank" rel="noreferrer">View source ↗</a>
+        </div>
+      </div>
+      <aside class="terminal-card" aria-label="RID-GPT terminal launch preview">
+        <div class="terminal-top"><span class="terminal-dots"><i></i><i></i><i></i></span><span>YOUR TERMINAL</span></div>
+        <div class="terminal-body">
+          <p><span class="prompt">$</span> RIDGPT</p>
+          <p class="terminal-muted">RID-GPT · interactive session</p>
+          <p class="terminal-muted">Type /help to see available commands.</p>
+          <p class="terminal-cursor"><span class="prompt">$</span> <b></b></p>
+        </div>
+        <div class="terminal-foot"><span class="live-dot"></span> RUNS LOCALLY ON YOUR MACHINE</div>
+      </aside>
+      <div class="hero-index" aria-hidden="true">RID / 001</div>
+    </section>
+
+    <section class="about-section" id="about" aria-labelledby="about-title">
+      <div class="about-intro">
+        <p class="eyebrow">ABOUT / THE PROJECT</p>
+        <h2 id="about-title">A model you can build, run, and evaluate.</h2>
+        <p>RID-GPT is a command-line language-model project from Recursive Intelligence Development. It is built with RIDPy and focuses on making model development practical, inspectable, and measurable—from training experiments to running a local checkpoint.</p>
+      </div>
+      <div class="about-grid">
+        <article class="about-card">
+          <span class="about-number">01</span>
+          <h3>Purpose</h3>
+          <p>Explore how a language model can be created and improved through reproducible training, evaluation, and iteration—not by presenting unverified claims as capability.</p>
+        </article>
+        <article class="about-card">
+          <span class="about-number">02</span>
+          <h3>Built on RIDPy</h3>
+          <p>RIDPy provides the model-development foundation. RID-GPT is a separate implementation and application, maintained in this repository.</p>
+        </article>
+        <article class="about-card">
+          <span class="about-number">03</span>
+          <h3>Terminal-first</h3>
+          <p>Install the project and start an interactive session with <code>RIDGPT</code>. The primary experience is the command line, not a hosted browser chat interface.</p>
+        </article>
+        <article class="about-card">
+          <span class="about-number">04</span>
+          <h3>Tools and web access</h3>
+          <p>RID-GPT is being developed with a tool runtime for user-requested web access. Web-backed chat currently requires a Tavily API key; external content must be treated as untrusted input.</p>
+        </article>
+        <article class="about-card">
+          <span class="about-number">05</span>
+          <h3>Honest by design</h3>
+          <p>No pretrained model weights are bundled. Local generation requires a trained checkpoint. Results and limitations should be reported from repeatable tests.</p>
+        </article>
+        <article class="about-card">
+          <span class="about-number">06</span>
+          <h3>Guiding principle</h3>
+          <p><strong>Learn. Improve. Evolve.</strong> Build carefully, measure progress, and let evidence—not hype—show what the model can do.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="install-section" id="install" aria-labelledby="install-title">
+      <div class="section-heading">
+        <div><p class="eyebrow">INSTALLATION / CLI</p><h2 id="install-title">One command to get started.</h2></div>
+        <span class="release-state">FIRST RELEASE PENDING</span>
+      </div>
+      <p class="section-intro">When the first approved release is published, use the installer for your platform. Review the script before running it, then launch RID-GPT with <code>RIDGPT</code>.</p>
+      <div class="install-grid">
+        <article class="install-card">
+          <div class="card-heading"><h3>Linux</h3><div class="card-tools"><span>Shell</span><button class="copy-button" type="button" data-copy-install aria-label="Copy Linux installation commands"><span aria-hidden="true">⧉</span> Copy commands</button></div></div>
+          <pre><code>curl -fsSLO https://github.com/Recursive-Intelligence-Development/RID-GPT/releases/latest/download/install.sh
+less install.sh
+bash install.sh
+
+RIDGPT</code></pre>
+        </article>
+        <article class="install-card">
+          <div class="card-heading"><h3>Windows</h3><div class="card-tools"><span>PowerShell</span><button class="copy-button" type="button" data-copy-install aria-label="Copy Windows installation commands"><span aria-hidden="true">⧉</span> Copy commands</button></div></div>
+          <pre><code>Invoke-WebRequest -Uri "https://github.com/Recursive-Intelligence-Development/RID-GPT/releases/latest/download/install.ps1" -OutFile "install.ps1"
+Get-Content .\install.ps1
+.\install.ps1
+
+RIDGPT</code></pre>
+        </article>
+      </div>
+      <p class="release-note"><strong>Release not published yet.</strong> These download URLs will work after the first approved RID-GPT release. The installer supports Python 3.10–3.14 and creates an isolated environment.</p>
+    </section>
+
+    <section class="details-grid" aria-label="Project details">
+      <article class="detail-card"><p class="eyebrow">01 / FOUNDATION</p><h2>Built with RIDPy.</h2><p>RID-GPT uses RIDPy as its model-development foundation. The RID-GPT implementation and its release tooling remain in this repository.</p></article>
+      <article class="detail-card"><p class="eyebrow">02 / FIRST RUN</p><h2>Start with honest limits.</h2><p>No pretrained weights are bundled. Train a local checkpoint before using local model generation. Web-backed chat currently requires a <code>TAVILY_API_KEY</code>.</p></article>
+      <article class="detail-card"><p class="eyebrow">03 / DEVELOPMENT</p><h2>Progress you can verify.</h2><p>RID-GPT is under active development. Training, evaluation and capability claims should be judged by reproducible results—not by a polished interface.</p></article>
+    </section>
+  </main>
+
+  <footer><a class="footer-brand" href="./">RID-GPT</a><span>LEARN. IMPROVE. EVOLVE.</span><a href="https://github.com/Recursive-Intelligence-Development/RID-GPT" target="_blank" rel="noreferrer">SOURCE ↗</a></footer>
+  <script src="./scripts.js" defer></script>
+</body>
+</html>

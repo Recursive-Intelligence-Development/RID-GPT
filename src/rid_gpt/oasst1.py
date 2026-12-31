@@ -156,6 +156,18 @@ def prepare_oasst1(output_dir: str | Path) -> dict:
     if "train" not in dataset or "validation" not in dataset:
         raise RuntimeError("OASST1 must provide official train and validation splits")
 
+    train_tree_ids = {
+        row["message_tree_id"] for row in dataset["train"] if _is_eligible(row)
+    }
+    validation_tree_ids = {
+        row["message_tree_id"] for row in dataset["validation"] if _is_eligible(row)
+    }
+    overlapping_trees = train_tree_ids & validation_tree_ids
+    if overlapping_trees:
+        raise RuntimeError(
+            f"official source splits share {len(overlapping_trees)} conversation trees; refusing leakage"
+        )
+
     train_records, train_stats = build_conversations(dataset["train"])
     validation_records, validation_stats = build_conversations(dataset["validation"])
     if not train_records or not validation_records:
@@ -176,8 +188,8 @@ def prepare_oasst1(output_dir: str | Path) -> dict:
         raise RuntimeError("validation split became empty after train/validation deduplication")
 
     destination = Path(output_dir)
-    if destination.exists() and any(destination.iterdir()):
-        raise FileExistsError(f"output directory is not empty: {destination}")
+    if destination.exists() and (not destination.is_dir() or any(destination.iterdir())):
+        raise FileExistsError(f"output directory is not an empty directory: {destination}")
     destination.mkdir(parents=True, exist_ok=True)
     outputs = {
         "train.jsonl": _write_jsonl(destination / "train.jsonl", train_records),
@@ -191,6 +203,7 @@ def prepare_oasst1(output_dir: str | Path) -> dict:
         "license": SOURCE_LICENSE,
         "language": "en",
         "filters": FILTER_POLICY,
+        "overlapping_train_validation_tree_ids": len(overlapping_trees),
         "splits": {
             "train": {**train_stats, **outputs["train.jsonl"]},
             "validation": {

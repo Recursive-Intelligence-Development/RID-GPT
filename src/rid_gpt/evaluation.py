@@ -8,10 +8,10 @@ from rid_v3.dtype import DType
 from .loss import next_token_cross_entropy
 from .model import GPTLanguageModel
 from .tokenizer import ByteTokenizer
-from .training import sample_batch
+from .training import sample_batch, sample_batch_masked
 
 
-def evaluate(model: GPTLanguageModel, text: str, *, batch_size=4, batches=8, seed=10_000) -> float:
+def evaluate(model: GPTLanguageModel, text: str, *, batch_size=4, batches=8, seed=10_000, target_mask=None) -> float:
     """Return mean next-token cross-entropy over deterministic held-out batches."""
     if not isinstance(model, GPTLanguageModel):
         raise TypeError("model must be a GPTLanguageModel")
@@ -30,16 +30,23 @@ def evaluate(model: GPTLanguageModel, text: str, *, batch_size=4, batches=8, see
     try:
         with no_grad():
             for index in range(batches):
-                inputs, targets = sample_batch(
-                    token_ids, batch_size, model.config.context_length, seed=seed + index,
-                )
+                if target_mask is None:
+                    inputs, targets = sample_batch(
+                        token_ids, batch_size, model.config.context_length, seed=seed + index,
+                    )
+                    batch_mask = None
+                else:
+                    inputs, targets, batch_mask = sample_batch_masked(
+                        token_ids, target_mask, batch_size, model.config.context_length,
+                        seed=seed + index,
+                    )
                 x = model.engine.tensor(
                     inputs, (batch_size, model.config.context_length), dtype=DType.INT64,
                 )
                 y = model.engine.tensor(
                     targets, (batch_size, model.config.context_length), dtype=DType.INT64,
                 )
-                loss = next_token_cross_entropy(model(x), y)
+                loss = next_token_cross_entropy(model(x), y, batch_mask)
                 losses.append(float(loss.to_flat_list()[0]))
     finally:
         model.train(was_training)

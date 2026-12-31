@@ -5,7 +5,10 @@ on:
     branches: ["feat/model-quality-experiments"]
     paths:
       - ".github/workflows/model-quality-experiment.yml"
-  workflow_dispatch:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - ".github/workflows/model-quality-experiment.yml"
 
 permissions:
   contents: read

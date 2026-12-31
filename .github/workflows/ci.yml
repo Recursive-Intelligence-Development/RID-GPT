@@ -121,10 +121,11 @@ jobs:
         run: |
           $sourceDist = Join-Path $PWD "dist"
           if (-not (Test-Path (Join-Path $sourceDist "rid_gpt-0.1.0.tar.gz"))) { throw "Built source archive missing: $sourceDist" }
-          $serverOut = Join-Path $env:TEMP "rid-gpt-http-server.out"
-          $serverErr = Join-Path $env:TEMP "rid-gpt-http-server.err"
-          $serverArgs = "-m http.server 8766 --directory `"$sourceDist`""
-          $server = Start-Process -FilePath (Get-Command python).Source -ArgumentList $serverArgs -PassThru -WindowStyle Hidden -RedirectStandardOutput $serverOut -RedirectStandardError $serverErr
+          $pythonPath = (Get-Command python).Source
+          $serverJob = Start-Job -ScriptBlock {
+            param($pythonExecutable, $directory)
+            & $pythonExecutable -m http.server 8766 --directory $directory
+          } -ArgumentList $pythonPath, $sourceDist
           try {
             $ready = $false
             for ($attempt = 0; $attempt -lt 30; $attempt++) {
@@ -134,7 +135,7 @@ jobs:
                 break
               } catch { Start-Sleep -Seconds 1 }
             }
-            if (-not $ready) { if (Test-Path $serverErr) { Get-Content $serverErr }; if (Test-Path $serverOut) { Get-Content $serverOut }; throw "Local package server did not become ready (process exited: $($server.HasExited))." }
+            if (-not $ready) { Receive-Job -Job $serverJob -Keep; throw "Local package server did not become ready (job state: $($serverJob.State))." }
             $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP "rid-gpt-clean-localappdata"
             New-Item -ItemType Directory -Force -Path $env:LOCALAPPDATA | Out-Null
             & "$PWD/scripts/install.ps1"
@@ -143,5 +144,5 @@ jobs:
             & RIDGPT --help
             if ($LASTEXITCODE -ne 0) { throw "RIDGPT launcher failed after installation." }
           } finally {
-            Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
+            Stop-Job -Job $serverJob -ErrorAction SilentlyContinue\n            Remove-Job -Job $serverJob -Force -ErrorAction SilentlyContinue
           }

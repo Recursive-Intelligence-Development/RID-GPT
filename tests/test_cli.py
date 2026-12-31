@@ -47,11 +47,9 @@ def test_unified_cli_defaults_to_interactive_chat(monkeypatch):
 
 
 def test_console_script_names_are_registered():
-    import tomllib
     from pathlib import Path
 
-    project = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]
-    scripts = project["scripts"]
-    assert scripts["RIDGPT"] == "rid_gpt.cli:main"
-    assert scripts["ridgpt"] == "rid_gpt.cli:main"
-    assert scripts["rid-gpt"] == "rid_gpt.cli:main"
+    pyproject = Path("pyproject.toml").read_text(encoding="utf-8")
+    assert 'RIDGPT = "rid_gpt.cli:main"' in pyproject
+    assert 'ridgpt = "rid_gpt.cli:main"' in pyproject
+    assert 'rid-gpt = "rid_gpt.cli:main"' in pyproject

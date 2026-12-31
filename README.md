@@ -24,6 +24,14 @@ rid-gpt-chat
 
 Without a checkpoint, the chatbot runs in web-answer bootstrap mode and labels Tavily's answer as such. With a checkpoint, it includes retrieved evidence in the model prompt and labels the response as RID-GPT-generated. Model-generated factual answers still require evaluation against their cited sources.
 
+For local-only generation, pass a trained checkpoint and leave `TAVILY_API_KEY` unset:
+
+```bash
+RIDGPT --checkpoint checkpoints/run-a.json
+```
+
+The interactive CLI starts without an API key. Use `/help`, `/clear`, and `/exit`; web-backed questions require `TAVILY_API_KEY`, while local generation requires a checkpoint. No external model provider is silently substituted.
+
 ## Train and resume
 
 Provide a UTF-8 corpus. Training makes a deterministic contiguous held-out split and writes a report containing corpus/split hashes, seed, model and optimizer settings, completed steps, held-out loss, and perplexity.

@@ -31,6 +31,8 @@ def sample_batch_masked(token_ids, target_mask, batch_size, context_length, *, s
         raise ValueError("training corpus must contain more tokens than context_length")
     if not isinstance(target_mask, (list, tuple)) or len(target_mask) != len(token_ids):
         raise ValueError("target_mask must match the token sequence length")
+    if any(type(value) not in (bool, int) or value not in (False, True, 0, 1) for value in target_mask):
+        raise ValueError("target_mask values must be booleans or zero/one")
     if type(batch_size) is not int or batch_size <= 0:
         raise ValueError("batch_size must be a positive integer")
     starts = [
@@ -67,6 +69,8 @@ def train(model: GPTLanguageModel, text: str, *, steps=100, batch_size=4,
         raise TypeError("validation_text must be a string or None")
     if validation_target_mask is not None and validation_text is None:
         raise ValueError("validation_target_mask requires validation_text")
+    if validation_target_mask is not None and target_mask is None:
+        raise ValueError("validation_target_mask requires a training target_mask")
     if type(evaluation_batches) is not int or evaluation_batches <= 0:
         raise ValueError("evaluation_batches must be a positive integer")
     if checkpoint_callback is not None and not callable(checkpoint_callback):

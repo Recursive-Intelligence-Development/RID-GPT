@@ -65,7 +65,7 @@ def test_website_documents_platform_installers_and_release_state():
     assert "install.sh" in source
     assert "install.ps1" in source
     assert "FIRST RELEASE PENDING" in source
-    assert "Not published yet" in source
+    assert "Release not published yet" in source
 
 
 def test_website_keeps_capability_and_first_run_limits_accurate():

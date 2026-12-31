@@ -59,3 +59,43 @@ jobs:
           /tmp/rid-gpt-wheel-test/bin/ridgpt --help
           /tmp/rid-gpt-wheel-test/bin/rid-gpt --help
           /tmp/rid-gpt-wheel-test/bin/python -m rid_gpt --help
+
+  installer-smoke:
+    name: Clean installer smoke test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Build RID-GPT wheel
+        run: |
+          python -m pip install --upgrade build
+          python -m build --wheel
+
+      - name: Test Linux/macOS installer in runner user environment
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          WHEEL="$(find dist -name '*.whl' -print -quit)"
+          test -n "$WHEEL"
+          RIDGPT_PACKAGE_SPEC="$PWD/$WHEEL" sh ./install.sh
+          "$HOME/.local/bin/RIDGPT" --help
+          "$HOME/.local/bin/ridgpt" --help
+
+      - name: Test Windows installer in runner user environment
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $wheel = (Get-ChildItem dist\*.whl | Select-Object -First 1).FullName
+          if (-not $wheel) { throw "No RID-GPT wheel was built." }
+          $env:RIDGPT_PACKAGE_SPEC = $wheel
+          .\install.ps1
+          $launcher = Join-Path $env:LOCALAPPDATA "RID-GPT\venv\Scripts\RIDGPT.exe"
+          & $launcher --help

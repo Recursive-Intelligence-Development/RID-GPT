@@ -128,7 +128,7 @@ def test_model_backed_chat_uses_history_aware_generation(monkeypatch):
     monkeypatch.setattr("rid_gpt.chat.generate", fake_generate)
     provider = TavilySearchProvider("test-key", timeout=3, opener=fake_opener)
     chatbot = RIDChatbot(provider, model=model, max_results=2)
-    response = chatbot.ask("RIDPy tool calling")
+    response = chatbot.ask("RIDPy tool calling", use_web=True)
     assert response.model_generated is True
     assert "Answer grounded in [1]." in response.answer
     assert len(chatbot.history) == 1

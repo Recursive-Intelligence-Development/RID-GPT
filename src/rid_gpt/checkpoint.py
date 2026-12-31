@@ -37,29 +37,44 @@ def save_checkpoint(model: GPTLanguageModel, path):
 
 
 def _restore_model(payload):
-    config = GPTConfig.from_dict(payload["config"])
-    model = GPTLanguageModel(config)
-    parameters = model.parameters()
-    saved = payload.get("parameters")
-    if not isinstance(saved, list) or len(saved) != len(parameters):
-        raise ValueError("checkpoint parameter count does not match model")
-    replacements = []
-    for parameter, item in zip(parameters, saved, strict=True):
-        shape, values = tuple(item["shape"]), item["values"]
-        if shape != parameter.tensor.shape or len(values) != parameter.tensor.numel:
-            raise ValueError("checkpoint parameter shape does not match model")
-        if any(type(value) not in (int, float) or not math.isfinite(value) for value in values):
-            raise ValueError("checkpoint parameters must be finite numbers")
-        replacements.append(Tensor.from_flat(
-            values, shape, requires_grad=True, engine=model.engine, dtype=parameter.tensor.dtype,
-        ))
-    for parameter, replacement in zip(parameters, replacements, strict=True):
-        parameter._tensor = replacement
-    return model
+    try:
+        config = GPTConfig.from_dict(payload["config"])
+        model = GPTLanguageModel(config)
+        parameters = model.parameters()
+        saved = payload.get("parameters")
+        if not isinstance(saved, list) or len(saved) != len(parameters):
+            raise ValueError("checkpoint parameter count does not match model")
+        replacements = []
+        for parameter, item in zip(parameters, saved, strict=True):
+            if not isinstance(item, dict):
+                raise ValueError("checkpoint parameter entry must be an object")
+            shape, values = tuple(item["shape"]), item["values"]
+            if shape != parameter.tensor.shape or not isinstance(values, list) or len(values) != parameter.tensor.numel:
+                raise ValueError("checkpoint parameter shape or value count does not match model")
+            if any(type(value) not in (int, float) or not math.isfinite(value) for value in values):
+                raise ValueError("checkpoint parameters must be finite numbers")
+            replacements.append(Tensor.from_flat(
+                values, shape, requires_grad=True, engine=model.engine, dtype=parameter.tensor.dtype,
+            ))
+        for parameter, replacement in zip(parameters, replacements, strict=True):
+            parameter._tensor = replacement
+        return model
+    except (KeyError, TypeError, IndexError) as exc:
+        raise ValueError("malformed RID-GPT checkpoint model payload") from exc
+
+
+def _read_payload(path):
+    try:
+        payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise ValueError("checkpoint is not valid UTF-8 JSON") from exc
+    if not isinstance(payload, dict):
+        raise ValueError("checkpoint root must be a JSON object")
+    return payload
 
 
 def load_checkpoint(path):
-    payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    payload = _read_payload(path)
     if payload.get("format") not in {"rid-gpt-checkpoint-v1", "rid-gpt-training-checkpoint-v2"}:
         raise ValueError("unsupported RID-GPT checkpoint format")
     return _restore_model(payload)
@@ -72,14 +87,17 @@ def save_training_checkpoint(model, optimizer, path, *, global_step, run_metadat
         raise TypeError("resumable checkpoints require a GPTLanguageModel and RIDPy Adam optimizer")
     if type(global_step) is not int or global_step < 0 or optimizer.step_count != global_step:
         raise ValueError("global_step must equal the optimizer's non-negative step_count")
-    parameters = model.parameters()
+    if not isinstance(run_metadata, dict):
+        raise TypeError("run_metadata must be a dictionary")
     moments = []
-    for parameter in parameters:
+    for parameter in model.parameters():
         key = id(parameter)
         first = optimizer._first_moment[key]
         second = optimizer._second_moment[key]
         if len(first) != parameter.tensor.numel or len(second) != parameter.tensor.numel:
             raise ValueError("optimizer moment shape does not match parameter")
+        if any(not math.isfinite(float(v)) for v in first + second):
+            raise ValueError("optimizer moments must be finite")
         moments.append({"first": first, "second": second})
     _write_json({
         "format": "rid-gpt-training-checkpoint-v2",
@@ -102,30 +120,45 @@ def save_training_checkpoint(model, optimizer, path, *, global_step, run_metadat
 def load_training_checkpoint(path):
     """Restore model and optimizer state for exact continuation of an Adam run."""
     from rid_v3.optim import Adam
-    payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    payload = _read_payload(path)
     if payload.get("format") != "rid-gpt-training-checkpoint-v2":
         raise ValueError("checkpoint does not contain resumable training state")
-    model = _restore_model(payload)
-    saved = payload.get("optimizer", {})
-    if saved.get("class") != "Adam":
-        raise ValueError("unsupported optimizer in resumable checkpoint")
-    optimizer = Adam(
-        model.parameters(), saved["learning_rate"],
-        beta1=saved["beta1"], beta2=saved["beta2"], epsilon=saved["epsilon"],
-    )
-    moments = saved.get("moments")
-    if not isinstance(moments, list) or len(moments) != len(optimizer.parameters):
-        raise ValueError("optimizer moment count does not match model")
-    for parameter, item in zip(optimizer.parameters, moments, strict=True):
-        first, second = item["first"], item["second"]
-        if len(first) != parameter.tensor.numel or len(second) != parameter.tensor.numel:
-            raise ValueError("optimizer moment size does not match parameter")
-        if any(type(v) not in (int, float) or not math.isfinite(v) for v in first + second):
-            raise ValueError("optimizer moments must be finite numbers")
-        optimizer._first_moment[id(parameter)] = [float(v) for v in first]
-        optimizer._second_moment[id(parameter)] = [float(v) for v in second]
-    step = payload.get("global_step")
-    if type(step) is not int or step < 0 or step != saved.get("step_count"):
-        raise ValueError("checkpoint global step and optimizer step are inconsistent")
-    optimizer._step = step
-    return model, optimizer, step, payload.get("run_metadata", {})
+    try:
+        model = _restore_model(payload)
+        saved = payload["optimizer"]
+        if not isinstance(saved, dict) or saved.get("class") != "Adam":
+            raise ValueError("unsupported optimizer in resumable checkpoint")
+        numeric = ("learning_rate", "beta1", "beta2", "epsilon")
+        if any(type(saved.get(k)) not in (int, float) or not math.isfinite(saved[k]) for k in numeric):
+            raise ValueError("optimizer hyperparameters must be finite numbers")
+        optimizer = Adam(
+            model.parameters(), saved["learning_rate"],
+            beta1=saved["beta1"], beta2=saved["beta2"], epsilon=saved["epsilon"],
+        )
+        moments = saved.get("moments")
+        if not isinstance(moments, list) or len(moments) != len(optimizer.parameters):
+            raise ValueError("optimizer moment count does not match model")
+        for parameter, item in zip(optimizer.parameters, moments, strict=True):
+            if not isinstance(item, dict):
+                raise ValueError("optimizer moment entry must be an object")
+            first, second = item["first"], item["second"]
+            if not isinstance(first, list) or not isinstance(second, list):
+                raise ValueError("optimizer moments must be arrays")
+            if len(first) != parameter.tensor.numel or len(second) != parameter.tensor.numel:
+                raise ValueError("optimizer moment size does not match parameter")
+            if any(type(v) not in (int, float) or not math.isfinite(v) for v in first + second):
+                raise ValueError("optimizer moments must be finite numbers")
+            if any(v < 0 for v in second):
+                raise ValueError("Adam second moments cannot be negative")
+            optimizer._first_moment[id(parameter)] = [float(v) for v in first]
+            optimizer._second_moment[id(parameter)] = [float(v) for v in second]
+        step = payload["global_step"]
+        if type(step) is not int or step < 0 or step != saved.get("step_count"):
+            raise ValueError("checkpoint global step and optimizer step are inconsistent")
+        optimizer._step = step
+        metadata = payload.get("run_metadata", {})
+        if not isinstance(metadata, dict):
+            raise ValueError("checkpoint run_metadata must be an object")
+        return model, optimizer, step, metadata
+    except (KeyError, TypeError, IndexError) as exc:
+        raise ValueError("malformed RID-GPT training checkpoint") from exc

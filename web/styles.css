@@ -23,3 +23,6 @@ footer{max-width:1180px;margin:auto;padding:20px 36px 25px;display:flex;align-it
 .about-card p{margin:0;color:#aebed0;font-size:11px;line-height:1.85}
 .about-card strong{color:#e9f6ff}
 @media(max-width:760px){.about-section{padding:40px 0}.about-grid{grid-template-columns:1fr;gap:10px;margin-top:20px}.about-card{min-height:0;padding:17px}.about-card h3{margin-top:12px}}
+
+
+.card-tools{display:flex;align-items:center;gap:12px}.copy-button{padding:6px 10px;border:1px solid #41627f;border-radius:4px;background:#14283b;color:#d9efff;font:9px var(--mono);cursor:pointer;transition:background .15s,border-color .15s}.copy-button:hover{border-color:var(--cyan);background:#19364e}.copy-button:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}.copy-button:disabled{cursor:default;opacity:.75}

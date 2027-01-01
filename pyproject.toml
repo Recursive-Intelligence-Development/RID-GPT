@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rid-gpt"
-version = "0.1.0"
+version = "0.2.0"
 description = "A trainable autoregressive language model built on RIDPy"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -22,7 +22,7 @@ rid-gpt-generate = "rid_gpt.cli:generate_main"
 rid-gpt-chat = "rid_gpt.cli:chat_main"
 rid-gpt-evaluate = "rid_gpt.cli:evaluate_main"
 rid-gpt-compare = "rid_gpt.cli:compare_main"
-rid-gpt-recursive-cycle = "rid_gpt.recursive_cli:main"
+rid-gpt-recursive-cycle = "rid_gpt.recursive_cli:main"\nrid-gpt-rid = "rid_gpt.rid_cli:main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}

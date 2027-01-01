@@ -211,6 +211,7 @@ def main() -> None:
         encoding="utf-8",
     )
     manifest["heldout_count"] = len(heldout)
+    manifest["heldout_count_per_capability"] = args.heldout_count
     manifest["heldout_sha256"] = hashlib.sha256(
         json.dumps(heldout, sort_keys=True, ensure_ascii=False).encode("utf-8")
     ).hexdigest()
@@ -220,7 +221,7 @@ def main() -> None:
     )
     print(f"Built three matched corpora in {destination}")
     print(f"Shared blocks: {manifest['block_count']}; bytes per corpus: {next(iter(manifest['byte_counts'].values()))}")
-    print(f"Held-out algebra problems: {len(heldout)}")
+    print(f"Held-out prompts: {len(heldout)} (across arithmetic, fractions, and algebra)")
 
 
 if __name__ == "__main__":

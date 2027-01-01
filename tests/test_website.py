@@ -52,12 +52,14 @@ def test_page_uses_external_event_listeners_not_inline_handlers():
     assert not parse_page().inline_handlers
 
 
-def test_website_is_cli_first_and_documents_launch_command():
+def test_website_is_an_explicit_scripted_demo():
     source = (WEB / "index.html").read_text(encoding="utf-8")
-    assert "A CLI-FIRST LANGUAGE MODEL" in source
-    assert "RIDGPT" in source
-    assert "YOUR TERMINAL" in source
-    assert "INFERENCE ENDPOINT REQUIRED" not in source
+    assert "BROWSER INTERFACE / SCRIPTED DEMO" in source
+    assert "RID-GPT interface preview" in source
+    assert "SCRIPTED DEMO" in source
+    assert "No model is running" in source
+    assert "No model, API, search provider or server is contacted" in source
+    assert "Try demo" in source
 
 
 def test_website_documents_platform_installers_and_release_state():

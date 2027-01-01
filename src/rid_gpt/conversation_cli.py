@@ -18,6 +18,31 @@ def _sha256(payload: bytes) -> str:
     return hashlib.sha256(payload).hexdigest()
 
 
+def _tokenizer_sample(records, max_bytes):
+    """Select a deterministic, evenly spaced subset of training conversations."""
+    if type(max_bytes) is not int or max_bytes < 1024:
+        raise ValueError("tokenizer sample size must be at least 1024 bytes")
+    chunks = [render_conversations([record]) for record in records]
+    sizes = [len(chunk.encode("utf-8")) for chunk in chunks]
+    total = sum(sizes)
+    if total <= max_bytes:
+        return "\\n".join(chunks)
+    average = max(1, total // max(1, len(chunks)))
+    sample_count = min(len(chunks), max(1, max_bytes // average))
+    stride = len(chunks) / sample_count
+    selected = []
+    used = 0
+    for position in range(sample_count):
+        chunk = chunks[min(len(chunks) - 1, int(position * stride))]
+        size = len(chunk.encode("utf-8"))
+        if used + size <= max_bytes:
+            selected.append(chunk)
+            used += size
+    if not selected:
+        raise ValueError("could not select a non-empty tokenizer training sample")
+    return "\\n".join(selected)
+
+
 def train_conversations_main(argv=None):
     parser = argparse.ArgumentParser(
         description="Train RID-GPT on role-tagged conversations with assistant-only loss"
@@ -35,7 +60,8 @@ def train_conversations_main(argv=None):
     parser.add_argument("--evaluation-batches", type=int, default=8)
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--tokenizer", choices=("byte", "bpe"), default="bpe")
-    parser.add_argument("--vocab-size", type=int, default=1024)
+    parser.add_argument("--vocab-size", type=int, default=512)
+    parser.add_argument("--tokenizer-sample-bytes", type=int, default=100_000)
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args(argv)
 
@@ -63,8 +89,9 @@ def train_conversations_main(argv=None):
 
     training_text = render_conversations(train_records)
     validation_text = render_conversations(validation_records)
+    tokenizer_text = _tokenizer_sample(train_records, args.tokenizer_sample_bytes)
     tokenizer = (
-        BPETokenizer.train(training_text, vocab_size=args.vocab_size)
+        BPETokenizer.train(tokenizer_text, vocab_size=args.vocab_size)
         if args.tokenizer == "bpe" else ByteTokenizer()
     )
     training_ids, training_mask = encode_conversations(train_records, tokenizer)
@@ -93,6 +120,8 @@ def train_conversations_main(argv=None):
         "batch_size": args.batch_size,
         "tokenizer_fingerprint": tokenizer.fingerprint,
         "tokenizer_algorithm": tokenizer.algorithm,
+        "tokenizer_sample_bytes": len(tokenizer_text.encode("utf-8")),
+        "tokenizer_sample_sha256": _sha256(tokenizer_text.encode("utf-8")),
     }
 
     optimizer = None
@@ -153,6 +182,8 @@ def train_conversations_main(argv=None):
         **state,
         "config": config.to_dict(),
         "tokenizer": tokenizer.to_dict(),
+        "tokenizer_sample_bytes": len(tokenizer_text.encode("utf-8")),
+        "tokenizer_sample_sha256": _sha256(tokenizer_text.encode("utf-8")),
         "training_tokens": len(training_ids),
         "validation_tokens": len(validation_ids),
         "training_supervised_tokens": sum(training_mask),

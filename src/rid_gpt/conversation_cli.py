@@ -127,7 +127,7 @@ def train_conversations_main(argv=None):
             "model_dim": args.model_dim,
             "heads": args.heads,
             "layers": args.layers,
-            "feedforward_dim": args.model_dim * 4,
+            "feedforward_dim": args.model_dim * 2,
             "seed": args.seed,
         }
         for key, value in expected_dimensions.items():
@@ -157,7 +157,7 @@ def train_conversations_main(argv=None):
             model_dim=args.model_dim,
             heads=args.heads,
             layers=args.layers,
-            feedforward_dim=args.model_dim * 4,
+            feedforward_dim=args.model_dim * 2,
             seed=args.seed,
         )
     training_ids, training_mask = encode_conversations(train_records, tokenizer)

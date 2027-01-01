@@ -78,7 +78,7 @@ def build_recursive_corpus(
     corrections: list[dict],
     *,
     seed: int,
-    correction_repeats: int = 3,
+    correction_repeats: int = 1,
 ) -> tuple[str, dict]:
     """Mix the stable replay corpus with approved corrective examples.
 
@@ -112,12 +112,18 @@ def build_recursive_corpus(
         mixed.extend(correction_records)
     random.Random(seed).shuffle(mixed)
     corpus = "\n\n".join(mixed) + "\n"
+    base_bytes = sum(len(record.encode("utf-8")) for record in base_records)
+    correction_bytes = sum(len(record.encode("utf-8")) for record in correction_records) * correction_repeats
+    mixed_bytes = base_bytes + correction_bytes
     manifest = {
         "format": "rid-gpt-recursive-corpus-v1",
         "base_record_count": len(base_records),
         "approved_correction_count": len(corrections),
         "correction_repeats": correction_repeats,
         "correction_record_count_in_training_mix": len(correction_records) * correction_repeats,
+        "base_bytes_in_training_mix": base_bytes,
+        "correction_bytes_in_training_mix": correction_bytes,
+        "estimated_correction_byte_share": (correction_bytes / mixed_bytes) if mixed_bytes else 0.0,
         "total_record_count": len(mixed),
         "shuffle_seed": seed,
         "base_corpus_sha256": hashlib.sha256(base_text.encode("utf-8")).hexdigest(),

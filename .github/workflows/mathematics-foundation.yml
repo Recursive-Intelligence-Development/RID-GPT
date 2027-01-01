@@ -1,0 +1,60 @@
+name: Mathematics foundation training
+on:
+  workflow_dispatch:
+  push:
+    branches: ["experiments/math-and-reasoning-training"]
+    paths:
+      - "scripts/build_subject_corpus.py"
+      - "scripts/run_adaptive_subject_training.py"
+      - "experiments/mathematics-foundation-prompts.json"
+      - ".github/workflows/mathematics-foundation.yml"
+permissions:
+  contents: read
+concurrency:
+  group: rid-gpt-mathematics-foundation
+  cancel-in-progress: false
+jobs:
+  mathematics-foundation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: experiments/math-and-reasoning-training
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install RIDPy and RID-GPT
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ridpy
+          python -m pip install -e ".[dev]"
+      - name: Build deterministic mathematics curriculum
+        run: python scripts/build_subject_corpus.py --subject mathematics
+      - name: Run project tests
+        run: python -m pytest
+      - name: Train mathematics candidate with measured runtime budget
+        run: |
+          python scripts/run_adaptive_subject_training.py \
+            --text artifacts/mathematics-foundation-corpus.txt \
+            --checkpoint artifacts/rid-gpt-mathematics-foundation.json \
+            --experiment-name mathematics-foundation --seed 53 \
+            --max-minutes 95 --max-steps 10000 --pilot-steps 30 \
+            --chunk-steps 250 --batch-size 2 --context-length 64 \
+            --model-dim 64 --heads 4 --layers 2 --learning-rate 0.0004
+      - name: Evaluate fixed held-out mathematics prompts
+        run: |
+          rid-gpt-evaluate --checkpoint artifacts/rid-gpt-mathematics-foundation.json \
+            --prompts experiments/mathematics-foundation-prompts.json \
+            --output artifacts/mathematics-foundation-samples.json --tokens 192
+      - name: Upload full reproducibility and review bundle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rid-gpt-mathematics-foundation-${{ github.sha }}
+          path: |
+            artifacts/
+            experiments/mathematics-foundation-prompts.json
+            experiments/subject-human-review-template.json
+          if-no-files-found: warn
+          retention-days: 90

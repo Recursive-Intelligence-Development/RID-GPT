@@ -1,0 +1,94 @@
+{
+  "format": "rid-gpt-held-out-answer-key-v1",
+  "purpose": "Human comparison reference; not training data. Reviewers should independently verify each answer.",
+  "items": [
+    {
+      "id": "M01",
+      "expected_answer": "17 × 24 = 408. One check: 17×(20+4)=340+68=408."
+    },
+    {
+      "id": "M02",
+      "expected_answer": "84/126 = 2/3 after dividing numerator and denominator by 42."
+    },
+    {
+      "id": "M03",
+      "expected_answer": "15% of 800 is 120; the reduced price is 800−120=680."
+    },
+    {
+      "id": "M04",
+      "expected_answer": "3x+7=28, so 3x=21 and x=7; substitution gives 21+7=28."
+    },
+    {
+      "id": "M05",
+      "expected_answer": "4(2x−3)=8x−12 by distributing 4 to both terms."
+    },
+    {
+      "id": "M06",
+      "expected_answer": "Subtract the equations: 3y=10? Correctly solve 2x+y=11 and x−y=1: x=y+1, so 3y+2=11, y=3, x=4."
+    },
+    {
+      "id": "M07",
+      "expected_answer": "x²−5x+6=(x−2)(x−3), so x=2 or x=3."
+    },
+    {
+      "id": "M08",
+      "expected_answer": "3x−4>11 gives 3x>15 and x>5."
+    },
+    {
+      "id": "M09",
+      "expected_answer": "Area=8×13=104 square units; perimeter=2(8+13)=42 units."
+    },
+    {
+      "id": "M10",
+      "expected_answer": "Triangle area=(1/2)×12×9=54 square units."
+    },
+    {
+      "id": "M11",
+      "expected_answer": "Distance=sqrt((4−1)²+(6−2)²)=sqrt(9+16)=5."
+    },
+    {
+      "id": "M12",
+      "expected_answer": "For a right triangle, a²+b²=c²; for legs 3 and 4, hypotenuse is 5."
+    },
+    {
+      "id": "M13",
+      "expected_answer": "sin(theta)=opposite/hypotenuse=3/5=0.6."
+    },
+    {
+      "id": "M14",
+      "expected_answer": "The identity follows from the unit-circle coordinates (cos(theta), sin(theta)), whose squared coordinates sum to 1."
+    },
+    {
+      "id": "M15",
+      "expected_answer": "150 degrees × pi/180 = 5pi/6 radians."
+    },
+    {
+      "id": "M16",
+      "expected_answer": "f'(x)=6x−2 by the power rule and linearity."
+    },
+    {
+      "id": "M17",
+      "expected_answer": "Integral of 2x from 0 to 4 is [x²]₀⁴=16."
+    },
+    {
+      "id": "M18",
+      "expected_answer": "Sorted data 2,4,7,7,10: mean=30/5=6; median=7; range=10−2=8."
+    },
+    {
+      "id": "M19",
+      "expected_answer": "Outcomes HH, HT, TH, TT; exactly one head in HT and TH, so probability 2/4=1/2."
+    },
+    {
+      "id": "M20",
+      "expected_answer": "Let the even integers be 2a and 2b. Their sum is 2(a+b), divisible by 2, hence even."
+    },
+    {
+      "id": "M21",
+      "expected_answer": "A 2-by-3 rectangle is not a square because adjacent side lengths differ."
+    },
+    {
+      "id": "M22",
+      "expected_answer": "Base n=1: 1=1(2)/2. Assume sum to n is n(n+1)/2; add n+1 to get (n+1)(n+2)/2."
+    }
+  ]
+}

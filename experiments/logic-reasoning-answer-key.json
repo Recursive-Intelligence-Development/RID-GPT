@@ -1,0 +1,102 @@
+{
+  "format": "rid-gpt-held-out-answer-key-v1",
+  "purpose": "Human comparison reference; not training data. Reviewers should independently verify each answer.",
+  "items": [
+    {
+      "id": "L01",
+      "expected_answer": "The whale is warm-blooded by universal instantiation and modus ponens from the stated premises."
+    },
+    {
+      "id": "L02",
+      "expected_answer": "No. This affirms the consequent; wet ground can have other causes."
+    },
+    {
+      "id": "L03",
+      "expected_answer": "Ad hominem: it attacks the author, not the claim's evidence or reasoning."
+    },
+    {
+      "id": "L04",
+      "expected_answer": "Deduction follows necessarily from premises; induction generalises probabilistically; abduction selects a plausible explanation."
+    },
+    {
+      "id": "L05",
+      "expected_answer": "Not P follows by modus tollens from P→Q and ¬Q."
+    },
+    {
+      "id": "L06",
+      "expected_answer": "Check temporal order, mechanisms, confounders, reverse causation, selection bias and controlled or quasi-experimental evidence."
+    },
+    {
+      "id": "L07",
+      "expected_answer": "The statements are contradictory if 'every member' and 'at least one member' refer to the same group and occasion."
+    },
+    {
+      "id": "L08",
+      "expected_answer": "The sample is tiny and may be unrepresentative; the universal conclusion is unsupported."
+    },
+    {
+      "id": "L09",
+      "expected_answer": "Validity concerns whether the conclusion follows; soundness additionally requires true premises."
+    },
+    {
+      "id": "L10",
+      "expected_answer": "State uncertainty, retain both hypotheses, and seek discriminating evidence rather than choosing arbitrarily."
+    },
+    {
+      "id": "L11",
+      "expected_answer": "Necessary means required; sufficient means enough to guarantee the result under the stated conditions."
+    },
+    {
+      "id": "L12",
+      "expected_answer": "P→Q and Q do not establish P; Q may have another cause."
+    },
+    {
+      "id": "L13",
+      "expected_answer": "If online then responds; it does not respond; therefore the server is not online (modus tollens)."
+    },
+    {
+      "id": "L14",
+      "expected_answer": "Prove a base case, then prove the statement for n+1 assuming it for n; conclude all positive integers."
+    },
+    {
+      "id": "L15",
+      "expected_answer": "One valid counterexample makes a universal statement false."
+    },
+    {
+      "id": "L16",
+      "expected_answer": "A third factor may influence both variables, producing association without direct causation."
+    },
+    {
+      "id": "L17",
+      "expected_answer": "A straw man distorts the opponent's position; restate their strongest accurate claim before evaluating it."
+    },
+    {
+      "id": "L18",
+      "expected_answer": "One anecdote is weak evidence; use controlled studies, sample size, comparison groups, replication and adverse-effect data."
+    },
+    {
+      "id": "L19",
+      "expected_answer": "For independent events, multiply probabilities: 1/2×1/2=1/4."
+    },
+    {
+      "id": "L20",
+      "expected_answer": "Report R cites evidence. Nothing follows about whether its specific conclusions are correct without inspecting that evidence."
+    },
+    {
+      "id": "L21",
+      "expected_answer": "Confidence should be limited by the uncertain premise; identify the dependency and test the premise."
+    },
+    {
+      "id": "L22",
+      "expected_answer": "A→B and B→C establish A→C; with A, infer B and then C."
+    },
+    {
+      "id": "L23",
+      "expected_answer": "The claims conflict only if they concern the same group, time, meaning and interpretation."
+    },
+    {
+      "id": "L24",
+      "expected_answer": "Identify predictions that differ, then seek an observation or experiment whose result would discriminate between them."
+    }
+  ]
+}

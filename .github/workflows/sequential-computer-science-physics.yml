@@ -1,0 +1,168 @@
+name: Sequential computer science and physics training
+on:
+  workflow_run:
+    workflows:
+      - "English language foundation training"
+      - "Mathematics foundation training"
+      - "Logic and reasoning foundation training"
+    types: [completed]
+    branches: ["experiments/math-and-reasoning-training"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: rid-gpt-next-subjects-sequential
+  cancel-in-progress: false
+jobs:
+  train-sequentially:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install RIDPy and RID-GPT
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ridpy
+          python -m pip install -e ".[dev]"
+      - name: Wait for English, Mathematics and Logic workflows to pass
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
+          GH_BRANCH: experiments/math-and-reasoning-training
+        run: |
+          set -euo pipefail
+          required=("English language foundation training" "Mathematics foundation training" "Logic and reasoning foundation training")
+          deadline=$((SECONDS + 14400))
+          while (( SECONDS < deadline )); do
+            runs="$(gh api "repos/$GH_REPOSITORY/actions/runs?branch=$GH_BRANCH&per_page=100")"
+            all_success=true
+            for workflow in "${required[@]}"; do
+              status="$(jq -r --arg name "$workflow" '[.workflow_runs[] | select(.name == $name)] | sort_by(.run_number) | last // empty | if . == "" then "missing" elif .status != "completed" then "in_progress" else .conclusion end' <<< "$runs")"
+              echo "$workflow: $status"
+              if [[ "$status" != "success" ]]; then all_success=false; fi
+              if [[ "$status" == "failure" || "$status" == "cancelled" || "$status" == "timed_out" ]]; then
+                echo "Prerequisite $workflow did not pass; refusing to start the next subject."
+                exit 1
+              fi
+            done
+            if [[ "$all_success" == true ]]; then
+              echo "All prerequisite workflows passed."
+              break
+            fi
+            sleep 60
+          done
+          if [[ "$all_success" != true ]]; then
+            echo "Timed out waiting for all prerequisite workflows to pass."
+            exit 1
+          fi
+      - name: Build Computer Science and Programming curriculum
+        run: |
+          mkdir -p artifacts experiments
+          cat > artifacts/computer-science-foundation-corpus.txt <<'EOF'
+          An algorithm is a finite sequence of precise steps for solving a problem.
+          Linear search checks each element in sequence. Its worst-case time complexity is O(n).
+          Binary search requires sorted data and repeatedly halves the search interval. Its time complexity is O(log n).
+          A stack follows last in, first out order. A queue follows first in, first out order.
+          A hash table maps keys to values using a hash function. Collisions require a resolution strategy.
+          A graph consists of vertices and edges. Breadth-first search explores vertices by increasing distance.
+          Depth-first search explores a path before backtracking. A tree is a connected acyclic graph.
+          A process is a program in execution. A thread is an execution unit within a process.
+          Virtual memory gives each process an isolated address space. Paging maps virtual pages to physical frames.
+          A database transaction should satisfy atomicity, consistency, isolation and durability.
+          A primary key uniquely identifies a row. A foreign key represents a referential relationship.
+          A network protocol defines rules for communication. TCP provides ordered reliable byte-stream delivery.
+          IP routes packets between networks. DNS resolves domain names to resource records.
+          HTTP is an application protocol for exchanging requests and responses. HTTPS protects HTTP with TLS.
+          A compiler translates source code into another representation. An interpreter executes program instructions.
+          Unit tests check small components. Integration tests check interactions between components.
+          Big O notation describes asymptotic growth. O(1) is constant time; O(n) is linear time.
+          Recursion solves a problem by calling a function on smaller instances with a base case.
+          Dynamic programming stores overlapping subproblem results to avoid repeated computation.
+          Greedy algorithms make locally optimal choices; correctness requires a suitable proof.
+          EOF
+          cat > experiments/computer-science-foundation-prompts.json <<'EOF'
+          {"prompts":[{"id":"cs-01","prompt":"Explain binary search and its precondition."},{"id":"cs-02","prompt":"Compare a stack and a queue."},{"id":"cs-03","prompt":"What is the difference between a process and a thread?"},{"id":"cs-04","prompt":"Explain a database transaction and ACID."},{"id":"cs-05","prompt":"Describe breadth-first search."},{"id":"cs-06","prompt":"What does DNS do?"},{"id":"cs-07","prompt":"Compare unit and integration testing."},{"id":"cs-08","prompt":"Explain recursion and the role of a base case."}]}
+          EOF
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          p=Path("artifacts/computer-science-foundation-corpus.txt")
+          b=p.read_bytes()
+          manifest={"subject":"computer-science-and-programming","corpus_bytes":len(b),"corpus_sha256":hashlib.sha256(b).hexdigest(),"source":"deterministic authored foundation examples","limitations":"A compact foundation corpus, not comprehensive coverage or proof of mastery."}
+          Path("artifacts/computer-science-foundation-manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
+          PY
+      - name: Train Computer Science and Programming candidate
+        run: |
+          python scripts/run_adaptive_subject_training.py \
+            --text artifacts/computer-science-foundation-corpus.txt \
+            --checkpoint artifacts/rid-gpt-computer-science-foundation.json \
+            --experiment-name computer-science-foundation --seed 67 \
+            --max-minutes 95 --max-steps 10000 --pilot-steps 30 --chunk-steps 250 \
+            --batch-size 2 --context-length 64 --model-dim 64 --heads 4 --layers 2 --learning-rate 0.0004
+      - name: Evaluate Computer Science held-out prompts
+        run: |
+          rid-gpt-evaluate --checkpoint artifacts/rid-gpt-computer-science-foundation.json \
+            --prompts experiments/computer-science-foundation-prompts.json \
+            --output artifacts/computer-science-foundation-samples.json --tokens 192
+      - name: Build Physics curriculum
+        run: |
+          cat > artifacts/physics-foundation-corpus.txt <<'EOF'
+          Displacement is the change in position. Average velocity is displacement divided by elapsed time.
+          Acceleration is the rate of change of velocity. Newton's second law states that net force equals mass times acceleration.
+          Weight is the gravitational force on an object and near Earth's surface is approximately mg.
+          Work is the transfer of energy by a force acting through displacement. Kinetic energy is one half mv squared.
+          Gravitational potential energy near Earth's surface is mgh. Energy is conserved in an isolated system.
+          Momentum is mass multiplied by velocity. Impulse equals the change in momentum.
+          Pressure is force per unit area. Density is mass per unit volume.
+          The period of a wave is the time for one cycle. Frequency is the number of cycles per second.
+          Wave speed equals frequency multiplied by wavelength. Sound is a mechanical wave.
+          Electric current is charge flow per unit time. Ohm's law states V equals IR for an ohmic conductor.
+          Electrical power is voltage multiplied by current. Series components share current; parallel branches share voltage.
+          Temperature measures thermal state. Heat is energy transferred because of a temperature difference.
+          Specific heat capacity relates supplied heat to mass and temperature change.
+          Reflection obeys equal angles of incidence and reflection. Refraction changes wave direction when speed changes.
+          A convex lens can converge parallel rays. Focal length measures the distance from lens to focal point.
+          Circular motion requires centripetal acceleration directed toward the centre.
+          Newton's third law describes equal and opposite forces acting on different bodies.
+          Dimensional analysis checks whether physical equations have consistent units.
+          EOF
+          cat > experiments/physics-foundation-prompts.json <<'EOF'
+          {"prompts":[{"id":"phy-01","prompt":"Distinguish displacement from distance."},{"id":"phy-02","prompt":"State Newton's second law and explain its variables."},{"id":"phy-03","prompt":"Compare kinetic and gravitational potential energy."},{"id":"phy-04","prompt":"Explain conservation of momentum."},{"id":"phy-05","prompt":"Define frequency and wavelength and relate them to wave speed."},{"id":"phy-06","prompt":"State Ohm's law."},{"id":"phy-07","prompt":"Compare series and parallel circuits."},{"id":"phy-08","prompt":"Explain the difference between heat and temperature."}]}
+          EOF
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          p=Path("artifacts/physics-foundation-corpus.txt")
+          b=p.read_bytes()
+          manifest={"subject":"physics","corpus_bytes":len(b),"corpus_sha256":hashlib.sha256(b).hexdigest(),"source":"deterministic authored foundation examples","limitations":"A compact foundation corpus, not comprehensive coverage or proof of mastery."}
+          Path("artifacts/physics-foundation-manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
+          PY
+      - name: Train Physics candidate
+        run: |
+          python scripts/run_adaptive_subject_training.py \
+            --text artifacts/physics-foundation-corpus.txt \
+            --checkpoint artifacts/rid-gpt-physics-foundation.json \
+            --experiment-name physics-foundation --seed 71 \
+            --max-minutes 95 --max-steps 10000 --pilot-steps 30 --chunk-steps 250 \
+            --batch-size 2 --context-length 64 --model-dim 64 --heads 4 --layers 2 --learning-rate 0.0004
+      - name: Evaluate Physics held-out prompts
+        run: |
+          rid-gpt-evaluate --checkpoint artifacts/rid-gpt-physics-foundation.json \
+            --prompts experiments/physics-foundation-prompts.json \
+            --output artifacts/physics-foundation-samples.json --tokens 192
+      - name: Upload sequential training evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rid-gpt-computer-science-physics-${{ github.sha }}
+          path: |
+            artifacts/
+            experiments/computer-science-foundation-prompts.json
+            experiments/physics-foundation-prompts.json
+            experiments/subject-human-review-template.json
+          if-no-files-found: warn
+          retention-days: 90

@@ -116,6 +116,8 @@ def train_main():
         "learning_rate": args.learning_rate,
         "tokenizer_algorithm": tokenizer.algorithm,
         "tokenizer_fingerprint": tokenizer.fingerprint,
+        "tokenizer_sample_bytes": len(training_text.encode("utf-8")),
+        "tokenizer_sample_sha256": _sha256(training_text),
     }
     save_checkpoint(model, args.checkpoint, optimizer=optimizer, training_state=state)
     report = {

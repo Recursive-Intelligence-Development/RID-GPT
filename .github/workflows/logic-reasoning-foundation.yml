@@ -1,0 +1,59 @@
+name: Logic and reasoning foundation training
+on:
+  workflow_dispatch:
+  push:
+    branches: ["experiments/math-and-reasoning-training"]
+    paths:
+      - "scripts/build_subject_corpus.py"
+      - "experiments/logic-reasoning-foundation-prompts.json"
+      - ".github/workflows/logic-reasoning-foundation.yml"
+permissions:
+  contents: read
+concurrency:
+  group: rid-gpt-logic-reasoning-foundation
+  cancel-in-progress: false
+jobs:
+  logic-reasoning-foundation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install RIDPy and RID-GPT
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ridpy
+          python -m pip install -e ".[dev]"
+      - name: Build deterministic logic curriculum
+        run: python scripts/build_subject_corpus.py --subject logic
+      - name: Run project tests
+        run: python -m pytest
+      - name: Train logic candidate
+        run: |
+          rid-gpt-train --text artifacts/logic-reasoning-foundation-corpus.txt \
+            --checkpoint artifacts/rid-gpt-logic-reasoning-foundation.json \
+            --experiment-name logic-reasoning-foundation --steps 1200 \
+            --batch-size 2 --context-length 64 --model-dim 48 --heads 4 --layers 2 \
+            --learning-rate 0.0005 --validation-fraction 0.1 \
+            --evaluation-batches 8 --seed 59
+      - name: Evaluate held-out logic prompts
+        run: |
+          rid-gpt-evaluate --checkpoint artifacts/rid-gpt-logic-reasoning-foundation.json \
+            --prompts experiments/logic-reasoning-foundation-prompts.json \
+            --output artifacts/logic-reasoning-foundation-samples.json --tokens 160
+      - name: Upload reproducibility bundle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rid-gpt-logic-reasoning-foundation-${{ github.sha }}
+          path: |
+            artifacts/logic-reasoning-foundation-corpus.txt
+            artifacts/logic-reasoning-foundation-manifest.json
+            artifacts/rid-gpt-logic-reasoning-foundation.json
+            artifacts/rid-gpt-logic-reasoning-foundation.json.training.json
+            artifacts/logic-reasoning-foundation-samples.json
+            experiments/logic-reasoning-foundation-prompts.json
+          if-no-files-found: warn
+          retention-days: 30

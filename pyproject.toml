@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
-dependencies = ["ridpy>=3.0.0,<4.0.0"]
+dependencies = ["ridpy>=3.2.0,<4.0.0"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "fastapi>=0.115,<1", "httpx>=0.27,<1"]

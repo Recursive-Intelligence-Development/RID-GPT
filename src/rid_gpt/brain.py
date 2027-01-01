@@ -312,6 +312,8 @@ class BrainEvolutionRegistry:
             )
             if asdict(recomputed) != asdict(registry._decisions[candidate_id]):
                 raise ValueError("registry decision does not match its saved review evidence")
+        if set(registry._decisions) != set(registry._reviews):
+            raise ValueError("every recorded review decision must retain its reviewer evidence")
         champion_id = payload.get("champion_id")
         if champion_id is not None:
             if champion_id not in registry._candidates:

@@ -43,6 +43,22 @@ def _tokenizer_sample(records, max_bytes):
     return "\n".join(selected)
 
 
+def _select_evenly(records, limit):
+    if type(limit) is not int or limit <= 0:
+        raise ValueError("conversation limit must be a positive integer")
+    if len(records) <= limit:
+        return records
+    stride = len(records) / limit
+    return [records[min(len(records) - 1, int(index * stride))] for index in range(limit)]
+
+
+def _records_bytes(records):
+    return "".join(
+        json.dumps(record, ensure_ascii=False, sort_keys=True) + "\\n"
+        for record in records
+    ).encode("utf-8")
+
+
 def train_conversations_main(argv=None):
     parser = argparse.ArgumentParser(
         description="Train RID-GPT on role-tagged conversations with assistant-only loss"
@@ -62,6 +78,8 @@ def train_conversations_main(argv=None):
     parser.add_argument("--tokenizer", choices=("byte", "bpe"), default="bpe")
     parser.add_argument("--vocab-size", type=int, default=512)
     parser.add_argument("--tokenizer-sample-bytes", type=int, default=100_000)
+    parser.add_argument("--max-train-conversations", type=int, default=3000)
+    parser.add_argument("--max-validation-conversations", type=int, default=500)
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args(argv)
 
@@ -86,6 +104,10 @@ def train_conversations_main(argv=None):
     }
     if train_keys & validation_keys:
         parser.error("training and validation conversations overlap")
+    train_records = _select_evenly(train_records, args.max_train_conversations)
+    validation_records = _select_evenly(validation_records, args.max_validation_conversations)
+    selected_train_bytes = _records_bytes(train_records)
+    selected_validation_bytes = _records_bytes(validation_records)
 
     training_text = render_conversations(train_records)
     validation_text = render_conversations(validation_records)
@@ -116,6 +138,10 @@ def train_conversations_main(argv=None):
         "training_sha256": train_hash,
         "validation_sha256": validation_hash,
         "corpus_sha256": combined_hash,
+        "training_source_sha256": _sha256(train_bytes),
+        "validation_source_sha256": _sha256(validation_bytes),
+        "max_train_conversations": args.max_train_conversations,
+        "max_validation_conversations": args.max_validation_conversations,
         "seed": args.seed,
         "batch_size": args.batch_size,
         "tokenizer_fingerprint": tokenizer.fingerprint,

@@ -153,7 +153,7 @@ def encode_conversations(records, tokenizer):
             pieces.append("\n")
             byte_offset += 1
         if record_index < len(records) - 1:
-            pieces.append("\\n")
+            pieces.append("\n")
             byte_offset += 1
     rendered = "".join(pieces)
     token_ids, offsets = tokenizer.encode_with_offsets(rendered)

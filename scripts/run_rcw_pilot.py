@@ -67,11 +67,37 @@ def evaluate_checkpoint(model: GPTLanguageModel, prompts: list[dict], *, max_new
     }
 
 
+def validate_dataset(data_dir: Path, manifest: dict, heldout_payload: dict) -> tuple[dict[str, bytes], list[dict]]:
+    """Fail closed if any corpus or held-out data differs from its manifest."""
+    if manifest.get("format") != "rid-gpt-rcw-pilot-manifest-v1":
+        raise ValueError("unsupported pilot dataset manifest")
+    if heldout_payload.get("format") != "rid-gpt-rcw-heldout-v1":
+        raise ValueError("unsupported held-out dataset format")
+
+    corpus_bytes = {}
+    for arm in ("random", "easy_to_hard", "rcw_weave"):
+        raw = (data_dir / f"{arm}.txt").read_bytes()
+        if _sha256(raw) != manifest.get("corpus_sha256", {}).get(arm):
+            raise ValueError(f"{arm} corpus hash does not match manifest")
+        corpus_bytes[arm] = raw
+    sizes = {len(raw) for raw in corpus_bytes.values()}
+    if len(sizes) != 1:
+        raise ValueError("experimental corpora do not have equal byte/token counts")
+
+    prompts = heldout_payload.get("prompts")
+    if not isinstance(prompts, list) or not prompts:
+        raise ValueError("held-out prompts must be a non-empty list")
+    canonical = json.dumps(prompts, sort_keys=True, ensure_ascii=False).encode("utf-8")
+    if _sha256(canonical) != manifest.get("heldout_sha256"):
+        raise ValueError("held-out prompt hash does not match manifest")
+    return corpus_bytes, prompts
+
+
 def run(args: argparse.Namespace) -> dict:
     data_dir = Path(args.data_dir)
     manifest = json.loads((data_dir / "manifest.json").read_text(encoding="utf-8"))
     heldout_payload = json.loads((data_dir / "heldout.json").read_text(encoding="utf-8"))
-    prompts = heldout_payload["prompts"]
+    verified_corpora, prompts = validate_dataset(data_dir, manifest, heldout_payload)
     seed_values = [int(value) for value in args.seeds.split(",") if value.strip()]
     if not seed_values:
         raise ValueError("at least one seed is required")
@@ -84,7 +110,7 @@ def run(args: argparse.Namespace) -> dict:
     for seed in seed_values:
         for arm in ("random", "easy_to_hard", "rcw_weave"):
             corpus_path = data_dir / f"{arm}.txt"
-            corpus_bytes = corpus_path.read_bytes()
+            corpus_bytes = verified_corpora[arm]
             corpus_text = corpus_bytes.decode("utf-8")
             config = GPTConfig(
                 context_length=args.context_length,

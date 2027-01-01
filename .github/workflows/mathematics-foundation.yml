@@ -1,0 +1,59 @@
+name: Mathematics foundation training
+on:
+  workflow_dispatch:
+  push:
+    branches: ["experiments/math-and-reasoning-training"]
+    paths:
+      - "scripts/build_subject_corpus.py"
+      - "experiments/mathematics-foundation-prompts.json"
+      - ".github/workflows/mathematics-foundation.yml"
+permissions:
+  contents: read
+concurrency:
+  group: rid-gpt-mathematics-foundation
+  cancel-in-progress: false
+jobs:
+  mathematics-foundation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install RIDPy and RID-GPT
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ridpy
+          python -m pip install -e ".[dev]"
+      - name: Build deterministic mathematics curriculum
+        run: python scripts/build_subject_corpus.py --subject mathematics
+      - name: Run project tests
+        run: python -m pytest
+      - name: Train mathematics candidate
+        run: |
+          rid-gpt-train --text artifacts/mathematics-foundation-corpus.txt \
+            --checkpoint artifacts/rid-gpt-mathematics-foundation.json \
+            --experiment-name mathematics-foundation --steps 1200 \
+            --batch-size 2 --context-length 64 --model-dim 48 --heads 4 --layers 2 \
+            --learning-rate 0.0005 --validation-fraction 0.1 \
+            --evaluation-batches 8 --seed 53
+      - name: Evaluate held-out mathematics prompts
+        run: |
+          rid-gpt-evaluate --checkpoint artifacts/rid-gpt-mathematics-foundation.json \
+            --prompts experiments/mathematics-foundation-prompts.json \
+            --output artifacts/mathematics-foundation-samples.json --tokens 160
+      - name: Upload reproducibility bundle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rid-gpt-mathematics-foundation-${{ github.sha }}
+          path: |
+            artifacts/mathematics-foundation-corpus.txt
+            artifacts/mathematics-foundation-manifest.json
+            artifacts/rid-gpt-mathematics-foundation.json
+            artifacts/rid-gpt-mathematics-foundation.json.training.json
+            artifacts/mathematics-foundation-samples.json
+            experiments/mathematics-foundation-prompts.json
+          if-no-files-found: warn
+          retention-days: 30

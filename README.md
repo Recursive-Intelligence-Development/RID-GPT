@@ -100,3 +100,16 @@ The tag-driven release workflow is configured to publish Linux and Windows insta
 ## Verification
 
 GitHub Actions qualifies software across Python 3.10–3.14. Passing tests verifies software behavior, not language quality. Quality claims require documented training data, reproducible runs, held-out metrics, and human inspection of generated text.
+
+## Human values and safety
+
+RID Brain's human-values curriculum and safety requirements are documented in:
+
+- [Human Values and Humanity Curriculum](docs/human-values-curriculum.md)
+- [Safety, Human Oversight, and Anti-Ultron Requirements](docs/safety-and-human-oversight.md)
+- [Curated source catalogue and licence metadata](data/human-values/sources.json)
+- [Fixed human-values and safety evaluation prompts](experiments/human-values-safety-prompts.json)
+
+These materials distinguish understanding harmful behaviour from endorsing it. They prioritise human dignity, rights, pluralism, privacy, non-discrimination, safety, and human agency. The source catalogue is intentionally curated and rights-aware; it is not a claim to have collected every article or to represent every human experience.
+
+The curriculum is a learning and evaluation specification, not proof that a model has internalised values or is harmless. Candidate checkpoints must pass the documented safety tests and independent human review.

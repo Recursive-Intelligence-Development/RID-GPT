@@ -44,9 +44,9 @@ jobs:
         run: |
           python - <<'PY'
           from importlib.metadata import version
-          from rid_v3.nn import Linear, Module
-          from rid_v3.tensor import TensorEngine
-          from rid_v3.autograd import no_grad
+          from rid.nn import Linear, Module
+          from rid.tensor import TensorEngine
+          from rid.autograd import no_grad
           print(f"RIDPy {version('ridpy')}: neural-network, tensor, and autodiff APIs imported")
           assert Linear and Module and TensorEngine and no_grad
           PY

@@ -79,8 +79,8 @@ jobs:
           end = raw.find("*** END OF THE PROJECT GUTENBERG EBOOK")
           if start < 0 or end <= start:
               raise SystemExit("Project Gutenberg boundary markers not found")
-          body = raw[raw.find("\\n", start) + 1:end].strip()
-          normalized = (body + "\\n").encode("utf-8")
+          body = raw[raw.find("\n", start) + 1:end].strip()
+          normalized = (body + "\n").encode("utf-8")
           if len(normalized) < 20000:
               raise SystemExit("Corpus unexpectedly small")
           target = Path(f"data/{slug}/train.txt")
@@ -96,7 +96,7 @@ jobs:
               "rights_note": "Public-domain status depends on jurisdiction; verify before redistribution."
           }
           Path(f"data/{slug}/manifest.json").write_text(
-              json.dumps(manifest, indent=2) + "\\n", encoding="utf-8"
+              json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
           )
           print(json.dumps(manifest, indent=2))
           PY

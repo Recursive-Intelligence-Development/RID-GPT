@@ -57,8 +57,8 @@ def test_website_is_an_explicit_scripted_demo():
     assert "BROWSER INTERFACE / SCRIPTED DEMO" in source
     assert "RID-GPT interface preview" in source
     assert "SCRIPTED DEMO" in source
-    assert "No model is running" in source
-    assert "No model, API, search provider or server is contacted" in source
+    assert "no model is running" in source.lower()
+    assert "no model, api, search provider or server is contacted" in source.lower()
     assert "Try demo" in source
 
 

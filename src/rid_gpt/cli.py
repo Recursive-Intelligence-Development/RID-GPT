@@ -12,7 +12,7 @@ from .evaluation import evaluate, perplexity
 from .generation import generate
 from .model import GPTLanguageModel
 from .text_evaluation import evaluate_prompts
-from .tokenizer import ByteTokenizer
+from .tokenizer import BPETokenizer, ByteTokenizer
 from .training import train
 
 
@@ -35,17 +35,24 @@ def train_main():
     parser.add_argument("--evaluation-batches", type=int, default=8)
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--experiment-name", default="baseline")
+    parser.add_argument("--tokenizer", choices=("byte", "bpe"), default="byte")
+    parser.add_argument("--vocab-size", type=int, default=1024,
+                        help="BPE vocabulary size including 256 byte fallback tokens")
     parser.add_argument("--resume", action="store_true", help="Resume model and Adam state from --checkpoint")
     args = parser.parse_args()
 
     corpus_text = Path(args.text).read_text(encoding="utf-8")
     training_text, validation_text = split_text(corpus_text, args.validation_fraction)
+    tokenizer = (
+        BPETokenizer.train(training_text, vocab_size=args.vocab_size)
+        if args.tokenizer == "bpe" else ByteTokenizer()
+    )
     config = GPTConfig(
+        vocab_size=tokenizer.vocab_size,
         context_length=args.context_length, model_dim=args.model_dim,
         heads=args.heads, layers=args.layers,
         feedforward_dim=args.model_dim * 2, seed=args.seed,
     )
-    tokenizer = ByteTokenizer()
     if min(len(tokenizer.encode(training_text)), len(tokenizer.encode(validation_text))) <= config.context_length:
         parser.error("training and validation splits must both exceed --context-length")
     corpus_hash = _sha256(corpus_text)
@@ -68,9 +75,12 @@ def train_main():
             "validation_fraction": args.validation_fraction,
             "evaluation_batches": args.evaluation_batches,
             "experiment_name": args.experiment_name,
+            "tokenizer_fingerprint": tokenizer.fingerprint,
         }
         if model.config.to_dict() != config.to_dict():
             parser.error("resume model configuration differs from checkpoint")
+        if model.tokenizer.fingerprint != tokenizer.fingerprint:
+            parser.error("resume tokenizer differs from checkpoint/training split")
         for key, value in expected.items():
             if state.get(key) != value:
                 parser.error(f"resume {key} differs from checkpoint; use the original experiment settings")
@@ -78,7 +88,7 @@ def train_main():
             parser.error("resume learning rate differs from checkpoint")
         start_step = optimizer.step_count
     else:
-        model = GPTLanguageModel(config)
+        model = GPTLanguageModel(config, tokenizer=tokenizer)
 
     history, optimizer = train(
         model, training_text, steps=args.steps, batch_size=args.batch_size,
@@ -102,13 +112,16 @@ def train_main():
         "evaluation_batches": args.evaluation_batches,
         "steps_completed": total_steps,
         "learning_rate": args.learning_rate,
+        "tokenizer_algorithm": tokenizer.algorithm,
+        "tokenizer_fingerprint": tokenizer.fingerprint,
     }
     save_checkpoint(model, args.checkpoint, optimizer=optimizer, training_state=state)
     report = {
         "format": "rid-gpt-experiment-report-v2",
         **state,
-        "training_bytes": len(tokenizer.encode(training_text)),
-        "validation_bytes": len(tokenizer.encode(validation_text)),
+        "training_tokens": len(tokenizer.encode(training_text)),
+        "validation_tokens": len(tokenizer.encode(validation_text)),
+        "tokenizer": tokenizer.to_dict(),
         "config": config.to_dict(),
         "steps_this_run": args.steps,
         "final_training_loss": history[-1],
@@ -133,7 +146,7 @@ def generate_main():
     parser.add_argument("--tokens", type=int, default=64)
     args = parser.parse_args()
     model = load_checkpoint(args.checkpoint)
-    tokenizer = ByteTokenizer()
+    tokenizer = model.tokenizer
     output = generate(model, tokenizer.encode(args.prompt), args.tokens)
     print(tokenizer.decode(output))
 

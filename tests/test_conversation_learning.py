@@ -93,7 +93,7 @@ def test_conversation_training_saves_and_resumes_bpe_checkpoint(tmp_path):
     payload = json.loads(checkpoint.read_text(encoding="utf-8"))
     assert payload["format"] == "rid-gpt-checkpoint-v3"
     assert payload["training_state"]["data_format"] == "conversation-jsonl-assistant-only-v1"
-    assert payload["training_state"]["tokenizer_algorithm"] == "byte-fallback-bpe"
+    assert payload["training_state"]["tokenizer_algorithm"] == "rid-gpt-byte-fallback-bpe-v1"
 
     train_conversations_main(args + ["--resume"])
     resumed = json.loads(checkpoint.read_text(encoding="utf-8"))

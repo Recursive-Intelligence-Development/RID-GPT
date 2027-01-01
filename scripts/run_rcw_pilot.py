@@ -185,7 +185,7 @@ def main() -> None:
     parser.add_argument("--heads", type=int, default=4)
     parser.add_argument("--layers", type=int, default=1)
     parser.add_argument("--learning-rate", type=float, default=0.001)
-    parser.add_argument("--max-new-tokens", type=int, default=40)
+    parser.add_argument("--max-new-tokens", type=int, default=16)
     args = parser.parse_args()
     if min(args.steps, args.batch_size, args.context_length, args.model_dim, args.heads, args.layers) <= 0:
         parser.error("training and model dimensions must be positive")

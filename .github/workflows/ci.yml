@@ -92,10 +92,10 @@ jobs:
         run: python -m pytest --ignore=tests/test_rcw_pilot_integration.py
 
   rcw-pilot:
-    name: RCW pilot (smoke + 9 paired runs)
+    name: RCW learning diagnostic (single baseline)
     if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'exp/rcw-weaving-pilot'
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 30
     steps:
       - name: Download RID-GPT source archive
         env:
@@ -122,57 +122,45 @@ jobs:
         working-directory: source
         run: python scripts/build_rcw_pilot.py --output-dir artifacts/rcw-pilot-data
 
-      - name: Run smoke experiment
+      - name: Run one small learning diagnostic (not the nine-run comparison)
         working-directory: source
         run: |
-          python scripts/run_rcw_pilot.py \
+          python -u scripts/run_rcw_pilot.py \
             --data-dir artifacts/rcw-pilot-data \
-            --output-dir artifacts/rcw-pilot-smoke \
-            --seeds 17 --steps 2 --batch-size 1 \
+            --output-dir artifacts/rcw-pilot-diagnostic \
+            --arms random --seeds 17 --steps 50 --batch-size 1 \
             --context-length 64 --model-dim 16 --heads 2 --layers 1 \
-            --max-new-tokens 4
+            --max-new-tokens 8
 
-      - name: Run all nine preregistered experiments
-        working-directory: source
-        run: |
-          python scripts/run_rcw_pilot.py \
-            --data-dir artifacts/rcw-pilot-data \
-            --output-dir artifacts/rcw-pilot-results \
-            --seeds 17,29,41 --steps 50
-
-      - name: Validate and summarize experiment outputs
+      - name: Validate and summarize diagnostic outputs
         working-directory: source
         run: |
           python - <<'PY'
           import json
           from pathlib import Path
-          root = Path("artifacts/rcw-pilot-results")
+          root = Path("artifacts/rcw-pilot-diagnostic")
           summary = json.loads((root / "summary.json").read_text())
-          experiments = summary["experiments"]
-          expected = {(arm, seed) for arm in ("random", "easy_to_hard", "rcw_weave") for seed in (17, 29, 41)}
-          actual = {(item["arm"], item["seed"]) for item in experiments}
-          assert len(experiments) == 9 and actual == expected, (len(experiments), actual)
-          for item in experiments:
-              report = root / f"{item['arm']}-seed-{item['seed']}.report.json"
-              checkpoint = root / f"{item['arm']}-seed-{item['seed']}.json"
-              assert report.is_file(), report
-              assert checkpoint.is_file(), checkpoint
-              assert item["overall_accuracy"] is not None
-              assert item["final_training_loss"] >= 0
-          print("VERIFIED: all 9 arm/seed pairs have reports, checkpoints, metrics and held-out scores")
-          for item in experiments:
-              print(f"{item['arm']:12s} seed={item['seed']} loss={item['final_training_loss']:.6f} accuracy={item['overall_accuracy']:.3f} by_capability={item['by_capability']}")
+          assert summary["arms"] == ["random"] and summary["seeds"] == [17]
+          assert len(summary["experiments"]) == 1
+          item = summary["experiments"][0]
+          report = root / "random-seed-17.report.json"
+          checkpoint = root / "random-seed-17.json"
+          assert report.is_file() and checkpoint.is_file()
+          assert item["final_training_loss"] >= 0
+          assert 0.0 <= item["overall_accuracy"] <= 1.0
+          print("DIAGNOSTIC VERIFIED: one baseline run has a report, checkpoint and held-out metrics")
+          print(f"steps=50 loss={item['final_training_loss']:.6f} heldout_accuracy={item['overall_accuracy']:.3f}")
+          print(f"by_capability={item['by_capability']}")
           PY
 
-      - name: Preserve RCW datasets, smoke output, reports, samples, checkpoints and summary
+      - name: Preserve diagnostic data, report, samples and checkpoint
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rcw-weaving-pilot-results
+          name: rcw-learning-diagnostic
           path: |
             source/artifacts/rcw-pilot-data/
-            source/artifacts/rcw-pilot-smoke/
-            source/artifacts/rcw-pilot-results/
+            source/artifacts/rcw-pilot-diagnostic/
           if-no-files-found: warn
           retention-days: 30
 

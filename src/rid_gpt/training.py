@@ -1,6 +1,7 @@
 """Deterministic next-token training with resumable optimizer state."""
 
 import random
+import time
 
 from rid_v3.autograd import backward
 from rid_v3.dtype import DType
@@ -57,6 +58,7 @@ def train(model: GPTLanguageModel, text: str, *, steps=100, batch_size=4,
 
     model.train(True)
     history = []
+    training_started = time.perf_counter()
     for local_step in range(steps):
         global_step = start_step + local_step
         inputs, targets = sample_batch(
@@ -71,7 +73,8 @@ def train(model: GPTLanguageModel, text: str, *, steps=100, batch_size=4,
         value = float(loss.to_flat_list()[0])
         history.append(value)
         if local_step == 0 or (local_step + 1) % log_every == 0 or local_step + 1 == steps:
-            message = f"step {global_step + 1} train_loss={value:.6f}"
+            elapsed = time.perf_counter() - training_started
+            message = f"step {global_step + 1} train_loss={value:.6f} elapsed_seconds={elapsed:.3f}"
             if validation_text is not None:
                 from .evaluation import evaluate
                 validation_loss = evaluate(

@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import json
 import re
+import time
 from pathlib import Path
 
 from rid_gpt.checkpoint import save_checkpoint
@@ -107,8 +108,13 @@ def run(args: argparse.Namespace) -> dict:
     tokenizer = ByteTokenizer()
     experiment_results = []
 
+    arm_values = [value.strip() for value in args.arms.split(",") if value.strip()]
+    allowed_arms = {"random", "easy_to_hard", "rcw_weave"}
+    if not arm_values or len(set(arm_values)) != len(arm_values) or not set(arm_values) <= allowed_arms:
+        raise ValueError(f"--arms must be a non-empty unique list from {sorted(allowed_arms)}")
+
     for seed in seed_values:
-        for arm in ("random", "easy_to_hard", "rcw_weave"):
+        for arm in arm_values:
             corpus_path = data_dir / f"{arm}.txt"
             corpus_bytes = verified_corpora[arm]
             corpus_text = corpus_bytes.decode("utf-8")
@@ -121,6 +127,8 @@ def run(args: argparse.Namespace) -> dict:
                 seed=seed,
             )
             model = GPTLanguageModel(config)
+            print(f"RUN_START arm={arm} seed={seed} steps={args.steps} context={args.context_length} width={args.model_dim}", flush=True)
+            training_started = time.perf_counter()
             history, optimizer = train(
                 model, corpus_text,
                 steps=args.steps,
@@ -129,6 +137,8 @@ def run(args: argparse.Namespace) -> dict:
                 seed=seed,
                 log_every=max(1, args.steps // 5),
             )
+            training_seconds = time.perf_counter() - training_started
+            print(f"TRAINING_COMPLETE arm={arm} seed={seed} elapsed_seconds={training_seconds:.3f} steps={optimizer.step_count}", flush=True)
             evaluation = evaluate_checkpoint(
                 model, prompts, max_new_tokens=args.max_new_tokens,
             )
@@ -187,6 +197,7 @@ def run(args: argparse.Namespace) -> dict:
             "max_new_tokens": args.max_new_tokens,
         },
         "seeds": seed_values,
+        "arms": arm_values,
         "experiments": experiment_results,
         "interpretation": "Exploratory pilot only. Numeric answer matching is not proof of reasoning; compare paired seeds and review explanations.",
     }
@@ -204,6 +215,7 @@ def main() -> None:
     parser.add_argument("--data-dir", default="artifacts/rcw-pilot-data")
     parser.add_argument("--output-dir", default="artifacts/rcw-pilot-results")
     parser.add_argument("--seeds", default="17,29,41")
+    parser.add_argument("--arms", default="random,easy_to_hard,rcw_weave", help="comma-separated experiment arms")
     parser.add_argument("--steps", type=int, default=50)
     parser.add_argument("--batch-size", type=int, default=2)
     parser.add_argument("--context-length", type=int, default=256)

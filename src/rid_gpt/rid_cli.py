@@ -218,7 +218,7 @@ def main() -> None:
             skip = True
             continue
         forwarded.append(item)
-    sys.argv = ["rid-gpt-recursive-cycle", "--base-corpus", str(compiled_corpus), *forwarded]
+    cycle_dir = output_dir / "cycle"\n    sys.argv = ["rid-gpt-recursive-cycle", "--base-corpus", str(compiled_corpus), "--output-dir", str(cycle_dir), *forwarded]
     from .recursive_cli import main as run_cycle
     run_cycle()
 

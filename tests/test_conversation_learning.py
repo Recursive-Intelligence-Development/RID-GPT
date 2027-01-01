@@ -114,3 +114,18 @@ def test_conversation_loader_rejects_missing_assistant_response(tmp_path):
         assert "assistant response" in str(exc)
     else:
         raise AssertionError("conversation without an assistant response was accepted")
+
+
+
+def test_tokenizer_offsets_cover_the_original_utf8_stream():
+    text = "User: Hello, കേരളം!\nAssistant: RID learns. 🧠"
+    tokenizer = BPETokenizer.train(text * 10, vocab_size=320)
+    token_ids, offsets = tokenizer.encode_with_offsets(text)
+    raw = text.encode("utf-8")
+    assert token_ids == tokenizer.encode(text)
+    assert len(token_ids) == len(offsets)
+    assert tokenizer.decode(token_ids) == text
+    assert offsets[0][0] == 0
+    assert offsets[-1][1] == len(raw)
+    assert all(left[1] == right[0] for left, right in zip(offsets, offsets[1:]))
+    assert all(raw[start:end] for start, end in offsets)

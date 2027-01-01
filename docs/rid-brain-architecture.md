@@ -1,6 +1,6 @@
 # RID Brain: Learn, Improve, Evolve
 
-Status: engineering architecture and acceptance contract. This document does not claim that the current checkpoint has these capabilities; implementation and measured qualification are required.
+Status: engineering architecture and acceptance contract. The first evidence-gated evolution registry is implemented in `src/rid_gpt/brain.py`; the tokenizer/model/training upgrades and measured capability qualification remain in progress. This document does not claim that the current checkpoint has useful language understanding.
 
 ## Product boundary
 

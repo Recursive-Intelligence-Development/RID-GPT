@@ -1,5 +1,7 @@
 import json
 
+from rid_gpt.corpus import load_conversation_jsonl, render_conversations
+
 
 def write_records(path, records):
     path.write_text(

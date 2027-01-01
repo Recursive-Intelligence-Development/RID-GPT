@@ -109,8 +109,6 @@ def train_conversations_main(argv=None):
     selected_train_bytes = _records_bytes(train_records)
     selected_validation_bytes = _records_bytes(validation_records)
 
-    training_text = render_conversations(train_records)
-    validation_text = render_conversations(validation_records)
     tokenizer_text = _tokenizer_sample(train_records, args.tokenizer_sample_bytes)
     tokenizer = (
         BPETokenizer.train(tokenizer_text, vocab_size=args.vocab_size)

@@ -9,6 +9,7 @@ on:
     branches: ["main"]
     paths:
       - ".github/workflows/model-quality-experiment.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -65,7 +66,7 @@ jobs:
           train_text = "\n\n".join(train_parts) + "\n"
           combined = train_text + held_out + "\n"
           Path("data/quality-experiment.txt").write_text(combined, encoding="utf-8")
-          fraction = len(held_out) / len(combined)
+          # split_text uses int(total * (1 - fraction)); include the trailing\n          # separator in validation so the split begins exactly at the held-out work.\n          fraction = (len(held_out) + 1) / len(combined)
           Path("artifacts/validation-fraction.txt").write_text(str(fraction), encoding="ascii")
           print(f"training characters: {len(train_text):,}")
           print(f"held-out characters: {len(held_out):,}")

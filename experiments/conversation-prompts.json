@@ -1,0 +1,12 @@
+[
+  "User: Explain what a neural network is in two simple sentences.\nAssistant: ",
+  "User: What is the difference between training data and evaluation data?\nAssistant: ",
+  "User: Give a simple example of cause and effect.\nAssistant: ",
+  "User: Summarize this idea: A random seed fixes random choices so an experiment can be repeated.\nAssistant: ",
+  "User: Define a tokenizer and explain why it matters to a language model.\nAssistant: ",
+  "User: If all cats are animals and Milo is a cat, what can we conclude about Milo?\nAssistant: ",
+  "User: Explain how a dataset, a trained model, and a checkpoint are connected.\nAssistant: ",
+  "User: Give three clear steps for debugging a Python error.\nAssistant: ",
+  "User: What should an assistant do when it does not know an answer?\nAssistant: ",
+  "User: Explain the RID principle Learn, Improve, Evolve in your own words.\nAssistant: "
+]

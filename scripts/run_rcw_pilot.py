@@ -63,7 +63,7 @@ def evaluate_checkpoint(model: GPTLanguageModel, prompts: list[dict], *, max_new
         "overall_total": len(results),
         "overall_accuracy": sum(item["correct"] for item in results) / len(results) if results else 0.0,
         "samples": results,
-        "scoring_note": "Automated numeric-final-answer match only; it does not validate reasoning steps.",
+        "scoring_note": "Automated first-numeric-answer match only; it does not validate reasoning steps.",
     }
 
 

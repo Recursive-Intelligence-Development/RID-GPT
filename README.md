@@ -98,21 +98,27 @@ rid-gpt-prepare-oasst1 --output-dir data/oasst1
 
 The curation step pins the resolved source revision, retains English messages that are non-deleted, non-synthetic, review-approved, and ready for export, and keeps the dataset's official train/validation splits separate by conversation tree. It selects a deterministic conversation path per tree and writes a provenance/license manifest. OASST1 is published under Apache-2.0; retain the source attribution and manifest when redistributing derived data.
 
-Train with assistant-only supervision and a byte-fallback BPE tokenizer:
+RID Brain uses two training stages:
+
+1. **Base language pretraining** on rendered training conversations with a BPE tokenizer fitted only on the training split.
+2. **Assistant-only fine-tuning** on role-tagged conversations. User/system messages provide context; only assistant message bodies contribute to loss.
+
+The OASST1 workflow runs both stages, then generates the fixed ten-prompt evaluation suite:
 
 ```bash
 rid-gpt-train-conversations \
+  --init-checkpoint checkpoints/rid-gpt-oasst1-base.json \
   --train data/oasst1/train.jsonl \
   --validation data/oasst1/validation.jsonl \
-  --checkpoint checkpoints/rid-gpt-oasst1.json \
+  --checkpoint checkpoints/rid-gpt-oasst1-finetuned.json \
   --steps 500 --batch-size 2 --context-length 64 \
   --model-dim 64 --heads 4 --layers 2 \
-  --tokenizer bpe --vocab-size 320 --seed 17
+  --tokenizer bpe --seed 17
 ```
 
-Only assistant message bodies contribute to the training loss; user/system text is context. Tokenizer fitting uses a deterministic bounded sample of the training split only. Checkpoints preserve the tokenizer, Adam moments, step count, data hashes, selected conversation counts, and training configuration. Add `--resume` to continue the same run with matching data and settings.
+Checkpoints preserve the tokenizer, Adam moments, step count, data hashes, selected conversation counts, tokenizer-fit provenance, and training configuration. Add `--resume --init-checkpoint [same base checkpoint]` to continue fine-tuning with the same base model and data. The base checkpoint is not modified.
 
-This is a path toward basic conversational competence, not proof of general understanding. Evaluate on held-out conversations and fixed task prompts, inspect generated text, and complete the two-reviewer quality protocol before making capability claims.
+This pipeline is a path toward basic conversational competence, not proof of general understanding. Evaluate on held-out conversations and fixed task prompts, inspect generated text, and complete the two-reviewer quality protocol before making capability claims.
 
 ## Framework boundary
 

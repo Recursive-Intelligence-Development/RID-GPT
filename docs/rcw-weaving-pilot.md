@@ -59,11 +59,30 @@ RCW earns a provisional positive result only if it beats both controls on the pr
 - Report failures and negative results.
 - Software tests establish implementation correctness, not intelligence improvement.
 
+## Pilot commands
+
+From the RID-GPT repository root, generate the three matched corpora and the separate held-out suite:
+
+```bash
+python scripts/build_rcw_pilot.py --output-dir artifacts/rcw-pilot-data
+```
+
+After the data builder and runner pass CI, run the paired-seed pilot:
+
+```bash
+python scripts/run_rcw_pilot.py \
+  --data-dir artifacts/rcw-pilot-data \
+  --output-dir artifacts/rcw-pilot-results \
+  --seeds 17,29,41 --steps 50
+```
+
+The runner uses identical model settings and token budgets for each arm and seed. It saves resumable checkpoints, per-run reports, generated samples and a summary. Its automated score checks only the final numeric answer; it does not establish that the reasoning is valid. Explanation review remains a separate step.
+
 ## Next implementation steps
 
-1. Build and validate the deterministic dataset generator and disjoint held-out set.
-2. Build a corpus compiler that emits the three matched orderings and verifies identical block multisets and token counts.
-3. Add an experiment runner for paired seeds, token-budget matching, checkpointing and machine-readable reports.
+1. Qualify the deterministic dataset generator and disjoint held-out set.
+2. Qualify the three matched orderings and verify identical block multisets and token counts.
+3. Qualify the paired-seed runner, checkpointing and machine-readable reports.
 4. Test the harness on a tiny smoke run before spending the full pilot budget.
 5. Run the preregistered experiment only after data and harness audits pass.
 

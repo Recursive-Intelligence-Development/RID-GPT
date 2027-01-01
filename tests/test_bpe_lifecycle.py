@@ -70,6 +70,11 @@ def test_legacy_byte_checkpoint_format_still_loads(tmp_path):
     model = GPTLanguageModel(config)
     checkpoint = tmp_path / "legacy-byte-checkpoint.json"
     save_checkpoint(model, checkpoint)
+    payload = json.loads(checkpoint.read_text(encoding="utf-8"))
+    payload["format"] = "rid-gpt-checkpoint-v2"
+    payload.pop("tokenizer")
+    checkpoint.write_text(json.dumps(payload), encoding="utf-8")
+
     restored = load_checkpoint(checkpoint)
     assert isinstance(restored.tokenizer, ByteTokenizer)
     assert restored.config.vocab_size == 256

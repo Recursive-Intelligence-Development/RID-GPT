@@ -26,7 +26,7 @@ def _tokenizer_sample(records, max_bytes):
     sizes = [len(chunk.encode("utf-8")) for chunk in chunks]
     total = sum(sizes)
     if total <= max_bytes:
-        return "\\n".join(chunks)
+        return "\n".join(chunks)
     average = max(1, total // max(1, len(chunks)))
     sample_count = min(len(chunks), max(1, max_bytes // average))
     stride = len(chunks) / sample_count
@@ -40,7 +40,7 @@ def _tokenizer_sample(records, max_bytes):
             used += size
     if not selected:
         raise ValueError("could not select a non-empty tokenizer training sample")
-    return "\\n".join(selected)
+    return "\n".join(selected)
 
 
 def train_conversations_main(argv=None):

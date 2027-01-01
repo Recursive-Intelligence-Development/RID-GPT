@@ -8,7 +8,7 @@ RID-GPT is the first language-model implementation built with RIDPy. Its model, 
 
 ## Model baseline
 
-- UTF-8 byte tokenizer with a fixed 256-token vocabulary.
+- UTF-8 byte tokenizer remains the compatibility default; an optional deterministic byte-fallback BPE tokenizer supports learned subword vocabularies.
 - Decoder-only Transformer using RIDPy token embeddings, sinusoidal positions, causal self-attention, and a vocabulary projection.
 - Next-token cross-entropy objective expressed with RID tensor operations.
 - Adam training, resumable JSON checkpoints, and greedy autoregressive generation.
@@ -51,7 +51,17 @@ rid-gpt-train --text data.txt --checkpoint checkpoints/run-a.json \
   --experiment-name run-a --steps 250 --seed 17 --resume
 ```
 
-Resume validates corpus hashes, split, configuration, seed, batch size, and optimizer settings. Version 1 checkpoints remain loadable for inference; version 2 checkpoints support training resumption.
+Resume validates corpus hashes, split, configuration, seed, batch size, optimizer settings, and tokenizer identity when recorded. Version 1 and 2 byte-tokenizer checkpoints remain loadable; version 2 supports training resumption. Version 3 checkpoints store the tokenizer definition and fingerprint for reproducible BPE inference and resume.
+
+For a controlled subword-tokenizer run, choose BPE explicitly. The tokenizer is fitted only on the training split; held-out text is never used to learn merges:
+
+```bash
+rid-gpt-train --text data.txt --checkpoint checkpoints/bpe-run.json \
+  --experiment-name bpe-run --tokenizer bpe --vocab-size 1024 \
+  --steps 250 --context-length 64 --model-dim 64 --heads 4 --layers 2 --seed 17
+```
+
+BPE is an experimental configuration choice, not a proven quality improvement. Compare it with the byte baseline using matched data, compute, fixed prompts, and human review.
 
 ## Generated-text evaluation
 

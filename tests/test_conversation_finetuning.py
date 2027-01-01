@@ -24,7 +24,7 @@ def test_conversation_finetuning_starts_from_and_tracks_pretrained_checkpoint(tm
         model_dim=8,
         heads=2,
         layers=1,
-        feedforward_dim=32,
+        feedforward_dim=16,
         seed=31,
     )
     base_model = GPTLanguageModel(config, tokenizer=tokenizer)

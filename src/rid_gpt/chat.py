@@ -54,8 +54,9 @@ class RIDChatbot:
             raise ValueError("max_new_tokens must be a positive integer")
         if type(temperature) not in (int, float) or not math.isfinite(temperature) or temperature < 0:
             raise ValueError("temperature must be a finite non-negative number")
-        if type(top_k) is not int or not 1 <= top_k <= 256:
-            raise ValueError("top_k must be an integer from 1 to 256")
+        max_vocab = model.config.vocab_size if model is not None else 256
+        if type(top_k) is not int or not 1 <= top_k <= max_vocab:
+            raise ValueError(f"top_k must be an integer from 1 to {max_vocab}")
         if model is not None and not isinstance(model, GPTLanguageModel):
             raise TypeError("model must be a GPTLanguageModel or None")
         if model is not None and top_k > model.config.vocab_size:
@@ -66,7 +67,7 @@ class RIDChatbot:
         self.temperature = float(temperature)
         self.top_k = top_k
         self.provider = provider
-        self.tokenizer = ByteTokenizer()
+        self.tokenizer = model.tokenizer if model is not None else ByteTokenizer()
         self.history: list[tuple[str, str]] = []
 
     def ask(self, question: str, *, use_web: bool = False) -> ChatResponse:

@@ -9,6 +9,7 @@ from rid_v3.tensor import Tensor
 
 from .config import GPTConfig
 from .model import GPTLanguageModel
+from .tokenizer import ByteTokenizer, tokenizer_from_dict
 
 
 def _atomic_json(path, payload):
@@ -90,8 +91,9 @@ def save_checkpoint(model: GPTLanguageModel, path, *, optimizer=None, training_s
     if not isinstance(model, GPTLanguageModel):
         raise TypeError("model must be a GPTLanguageModel")
     payload = {
-        "format": "rid-gpt-checkpoint-v2" if optimizer is not None else "rid-gpt-checkpoint-v1",
+        "format": "rid-gpt-checkpoint-v3",
         "config": model.config.to_dict(),
+        "tokenizer": model.tokenizer.to_dict(),
         "parameters": _parameters_payload(model),
     }
     if optimizer is not None:
@@ -102,9 +104,15 @@ def save_checkpoint(model: GPTLanguageModel, path, *, optimizer=None, training_s
 
 def load_checkpoint(path):
     payload = json.loads(Path(path).read_text(encoding="utf-8"))
-    if payload.get("format") not in {"rid-gpt-checkpoint-v1", "rid-gpt-checkpoint-v2"}:
+    checkpoint_format = payload.get("format")
+    if checkpoint_format not in {"rid-gpt-checkpoint-v1", "rid-gpt-checkpoint-v2", "rid-gpt-checkpoint-v3"}:
         raise ValueError("unsupported RID-GPT checkpoint format")
-    model = GPTLanguageModel(GPTConfig.from_dict(payload["config"]))
+    tokenizer = (
+        tokenizer_from_dict(payload["tokenizer"])
+        if checkpoint_format == "rid-gpt-checkpoint-v3"
+        else ByteTokenizer()
+    )
+    model = GPTLanguageModel(GPTConfig.from_dict(payload["config"]), tokenizer=tokenizer)
     _restore_parameters(model, payload.get("parameters"))
     return model
 
@@ -112,9 +120,15 @@ def load_checkpoint(path):
 def load_training_checkpoint(path):
     """Restore model, Adam state, and recorded training metadata."""
     payload = json.loads(Path(path).read_text(encoding="utf-8"))
-    if payload.get("format") != "rid-gpt-checkpoint-v2":
-        raise ValueError("resume requires a rid-gpt-checkpoint-v2 checkpoint")
-    model = GPTLanguageModel(GPTConfig.from_dict(payload["config"]))
+    checkpoint_format = payload.get("format")
+    if checkpoint_format not in {"rid-gpt-checkpoint-v2", "rid-gpt-checkpoint-v3"}:
+        raise ValueError("resume requires a rid-gpt-checkpoint-v2 or v3 checkpoint")
+    tokenizer = (
+        tokenizer_from_dict(payload["tokenizer"])
+        if checkpoint_format == "rid-gpt-checkpoint-v3"
+        else ByteTokenizer()
+    )
+    model = GPTLanguageModel(GPTConfig.from_dict(payload["config"]), tokenizer=tokenizer)
     _restore_parameters(model, payload.get("parameters"))
     optimizer = _restore_adam(model, payload.get("optimizer"))
     return model, optimizer, payload.get("training_state", {})

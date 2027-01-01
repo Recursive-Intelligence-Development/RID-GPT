@@ -6,13 +6,19 @@ from rid_v3.tensor import Tensor, TensorEngine
 from rid_v3.transformer import Embedding, PositionalEncoding, TransformerEncoder
 
 from .config import GPTConfig
+from .tokenizer import ByteTokenizer
 
 
 class GPTLanguageModel(Module):
-    def __init__(self, config: GPTConfig):
+    def __init__(self, config: GPTConfig, *, tokenizer=None):
         super().__init__()
         if not isinstance(config, GPTConfig):
             raise TypeError("config must be a GPTConfig")
+        self.tokenizer = tokenizer if tokenizer is not None else ByteTokenizer()
+        if not hasattr(self.tokenizer, "encode") or not hasattr(self.tokenizer, "decode"):
+            raise TypeError("tokenizer must provide encode and decode methods")
+        if self.tokenizer.vocab_size != config.vocab_size:
+            raise ValueError("tokenizer vocabulary size must match model configuration")
         self.config = config
         self.engine = TensorEngine(config.memory_limit_bytes)
         self.token_embedding = Embedding(

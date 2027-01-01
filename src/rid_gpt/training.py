@@ -8,8 +8,6 @@ from rid_v3.optim import Adam
 
 from .loss import next_token_cross_entropy
 from .model import GPTLanguageModel
-from .tokenizer import ByteTokenizer
-
 
 def sample_batch(token_ids, batch_size, context_length, *, seed=0):
     if len(token_ids) <= context_length:
@@ -49,7 +47,9 @@ def train(model: GPTLanguageModel, text: str, *, steps=100, batch_size=4,
     if optimizer.step_count != start_step:
         raise ValueError("start_step must equal the restored optimizer step count")
 
-    tokenizer = ByteTokenizer()
+    tokenizer = model.tokenizer
+    if tokenizer.vocab_size != model.config.vocab_size:
+        raise ValueError("model tokenizer vocabulary does not match model configuration")
     corpus = tokenizer.encode(text)
     sample_batch(corpus, batch_size, model.config.context_length, seed=seed)
     if validation_text is not None and len(tokenizer.encode(validation_text)) <= model.config.context_length:

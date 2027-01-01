@@ -7,7 +7,6 @@ from rid_v3.dtype import DType
 
 from .loss import next_token_cross_entropy
 from .model import GPTLanguageModel
-from .tokenizer import ByteTokenizer
 from .training import sample_batch
 
 
@@ -21,7 +20,7 @@ def evaluate(model: GPTLanguageModel, text: str, *, batch_size=4, batches=8, see
         raise ValueError("batch_size must be a positive integer")
     if type(batches) is not int or batches <= 0:
         raise ValueError("batches must be a positive integer")
-    token_ids = ByteTokenizer().encode(text)
+    token_ids = model.tokenizer.encode(text)
     if len(token_ids) <= model.config.context_length:
         raise ValueError("validation corpus must contain more tokens than context_length")
     was_training = model.training

@@ -76,8 +76,8 @@ def extract_seen_prompts(corpus_text: str) -> list[dict]:
         "algebra": "fractional-linear-equations",
     }
     prompts = []
-    for index, block in enumerate(corpus_text.split("\\n\\n---\\n\\n")):
-        match = re.search(r"^CAP=(arith|frac|algebra)\\|Q:(.*?)\\|A:(.*?)\\|W:", block, re.DOTALL)
+    for index, block in enumerate(corpus_text.split("\n\n---\n\n")):
+        match = re.search(r"^CAP=(arith|frac|algebra)\|Q:(.*?)\|A:(.*?)\|W:", block, re.DOTALL)
         if match is None:
             continue
         short, problem, answer = match.groups()

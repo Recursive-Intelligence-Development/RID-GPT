@@ -19,14 +19,14 @@ def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _last_integer(text: str) -> int | None:
-    values = re.findall(r"(?<![A-Za-z])[-+]?\d+", text)
-    return int(values[-1]) if values else None
+def _first_integer(text: str) -> int | None:
+    match = re.search(r"[-+]?\\d+", text)
+    return int(match.group(0)) if match else None
 
 
 def score_answer(generated_text: str, expected_answer: str) -> bool:
-    expected = _last_integer(expected_answer)
-    actual = _last_integer(generated_text)
+    expected = _first_integer(expected_answer)
+    actual = _first_integer(generated_text)
     return expected is not None and actual == expected
 
 

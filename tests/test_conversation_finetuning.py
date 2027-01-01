@@ -1,3 +1,25 @@
+import json
+
+
+def write_records(path, records):
+    path.write_text(
+        "".join(json.dumps(record, ensure_ascii=False) + "\\n" for record in records),
+        encoding="utf-8",
+    )
+
+
+def sample_records(prefix, count):
+    return [
+        {
+            "messages": [
+                {"role": "user", "content": f"{prefix} question {index}?"},
+                {"role": "assistant", "content": f"{prefix} answer {index} explains the idea clearly."},
+            ]
+        }
+        for index in range(count)
+    ]
+
+
 
 
 

@@ -20,7 +20,7 @@ def _sha256(data: bytes) -> str:
 
 
 def _first_integer(text: str) -> int | None:
-    match = re.search(r"[-+]?\\d+", text)
+    match = re.search(r"[-+]?\d+", text)
     return int(match.group(0)) if match else None
 
 

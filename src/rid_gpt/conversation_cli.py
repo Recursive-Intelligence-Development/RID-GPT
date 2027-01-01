@@ -54,7 +54,7 @@ def _select_evenly(records, limit):
 
 def _records_bytes(records):
     return "".join(
-        json.dumps(record, ensure_ascii=False, sort_keys=True) + "\\n"
+        json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n"
         for record in records
     ).encode("utf-8")
 
@@ -130,9 +130,9 @@ def train_conversations_main(argv=None):
     if len(training_ids) <= config.context_length or len(validation_ids) <= config.context_length:
         parser.error("training and validation token sequences must exceed --context-length")
 
-    train_hash = _sha256(train_bytes)
-    validation_hash = _sha256(validation_bytes)
-    combined_hash = _sha256(train_bytes + b"\0" + validation_bytes)
+    train_hash = _sha256(selected_train_bytes)
+    validation_hash = _sha256(selected_validation_bytes)
+    combined_hash = _sha256(selected_train_bytes + b"\0" + selected_validation_bytes)
     expected_state = {
         "data_format": "conversation-jsonl-assistant-only-v1",
         "training_sha256": train_hash,

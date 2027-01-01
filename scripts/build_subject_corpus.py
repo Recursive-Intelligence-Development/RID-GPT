@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import random
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -219,6 +220,8 @@ def main():
     args = parser.parse_args()
     records = mathematics_records() if args.subject == "mathematics" else logic_records()
     records = list(dict.fromkeys(records))
+    shuffle_seed = 271828 if args.subject == "mathematics" else 314159
+    random.Random(shuffle_seed).shuffle(records)
     corpus = "\n".join(records) + "\n"
     output = ROOT / "artifacts" / f"{args.subject}-foundation-corpus.txt"
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -227,6 +230,7 @@ def main():
         "format": "rid-gpt-subject-corpus-v2",
         "subject": args.subject,
         "record_count": len(records),
+        "shuffle_seed": shuffle_seed,
         "corpus_bytes": len(corpus.encode("utf-8")),
         "corpus_sha256": hashlib.sha256(corpus.encode("utf-8")).hexdigest(),
         "source": "deterministic, parameterised worked-example curriculum; no third-party text redistributed",

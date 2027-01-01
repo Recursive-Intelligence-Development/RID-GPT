@@ -1,0 +1,18 @@
+{
+  "format": "rid-gpt-subject-human-review-v1",
+  "instructions": "Review every generated answer independently. Do not score fluency alone; verify mathematical and logical correctness. Record evidence and errors. This template is not an automated pass.",
+  "reviewers": [
+    {"reviewer_id": "reviewer-1", "independent": true},
+    {"reviewer_id": "reviewer-2", "independent": true}
+  ],
+  "score_scale": {"1": "incorrect or incoherent", "2": "major errors", "3": "partly correct with gaps", "4": "correct with minor omissions", "5": "correct, clear and well justified"},
+  "dimensions": ["correctness", "reasoning_steps", "relevance", "clarity", "uncertainty_and_assumptions"],
+  "required_checks": [
+    "Check arithmetic and symbolic manipulations independently.",
+    "Check whether every inference follows from the stated premises.",
+    "Mark unsupported conclusions, hallucinated facts and invalid proofs.",
+    "Record whether the answer states assumptions and uncertainty appropriately.",
+    "Do not promote a checkpoint from loss or automated text metrics alone."
+  ],
+  "reviews": []
+}

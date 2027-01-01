@@ -33,6 +33,7 @@ def train_main():
     parser.add_argument("--learning-rate", type=float, default=0.001)
     parser.add_argument("--validation-fraction", type=float, default=0.1)
     parser.add_argument("--evaluation-batches", type=int, default=8)
+    parser.add_argument("--log-every", type=int, default=100)
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--experiment-name", default="baseline")
     parser.add_argument("--tokenizer", choices=("byte", "bpe"), default="byte")
@@ -41,6 +42,8 @@ def train_main():
     parser.add_argument("--resume", action="store_true", help="Resume model and Adam state from --checkpoint")
     args = parser.parse_args()
 
+    if args.log_every <= 0:
+        parser.error("--log-every must be a positive integer")
     corpus_text = Path(args.text).read_text(encoding="utf-8")
     training_text, validation_text = split_text(corpus_text, args.validation_fraction)
     tokenizer = (
@@ -95,6 +98,7 @@ def train_main():
     history, optimizer = train(
         model, training_text, steps=args.steps, batch_size=args.batch_size,
         learning_rate=args.learning_rate, seed=args.seed,
+        log_every=args.log_every,
         validation_text=validation_text, evaluation_batches=args.evaluation_batches,
         optimizer=optimizer, start_step=start_step,
     )
@@ -112,6 +116,7 @@ def train_main():
         "batch_size": args.batch_size,
         "validation_fraction": args.validation_fraction,
         "evaluation_batches": args.evaluation_batches,
+        "log_every": args.log_every,
         "steps_completed": total_steps,
         "learning_rate": args.learning_rate,
         "tokenizer_algorithm": tokenizer.algorithm,

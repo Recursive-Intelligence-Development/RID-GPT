@@ -40,7 +40,7 @@ rid-gpt-recursive-cycle \
 
 The cycle creates a deterministic mixed corpus and manifest, trains in checkpointed chunks, evaluates the held-out prompts, and writes a two-reviewer template. It ends with the candidate marked **awaiting independent human review**; it never promotes a checkpoint automatically.
 
-Prompt files can be a list of strings. For regression-aware review, use objects with an ID, topic, prompt and track. Mark diagnostic prompts for the current weakness as targeted, and mark stable capabilities as anchor:
+Prompt files can be a list of strings for a first-round baseline; those are treated as general anchor prompts. For recursive parent/candidate comparisons, use objects with an ID, topic, prompt and track. Include both targeted prompts for the capability being improved and stable anchor prompts for skills that must not regress:
 
 ~~~json
 {
@@ -99,7 +99,7 @@ The runner automates deterministic corpus assembly, checkpoint lineage, warm-sta
 
 Start with a small pilot: one subject, a documented base corpus, 20–50 fixed held-out questions, 100–300 approved corrective examples if available, and a modest training budget. Use the same evaluation prompts across rounds. Change one major variable at a time. Compare checkpoints on both target skills and stable anchor skills.
 
-Treat 70–80% of training tokens as stable replay material and 20–30% as targeted corrective material as an initial experiment, not a universal optimum. Record the actual corpus mixture and test alternatives. A byte-level language model and small Transformer may remain limited by architecture, data scale, and context length; recursive training does not remove those limits.
+An initial experiment can aim for 70–80% of training bytes from stable replay material and 20–30% from targeted corrections, but this is not a universal optimum. The corpus manifest records the estimated correction-byte share; adjust --correction-repeats and inspect that measured value rather than assuming a fixed ratio. A byte-level language model and small Transformer may remain limited by architecture, data scale, and context length; recursive training does not remove those limits.
 
 ## Research context
 

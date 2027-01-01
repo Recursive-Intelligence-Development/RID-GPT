@@ -1,0 +1,113 @@
+name: English language foundation training
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["experiments/english-language-foundation"]
+    paths:
+      - "scripts/build_english_corpus.py"
+      - "experiments/english-foundation-prompts.json"
+      - ".github/workflows/english-language-foundation.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rid-gpt-english-foundation
+  cancel-in-progress: true
+
+jobs:
+  english-foundation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Download RID-GPT source
+        env:
+          SOURCE_REF: ${{ github.sha }}
+        run: |
+          curl --fail --location --silent --show-error \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${SOURCE_REF}" \
+            --output source.tar.gz
+          mkdir source
+          tar -xzf source.tar.gz --strip-components=1 -C source
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install RIDPy and RID-GPT
+        working-directory: source
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ridpy
+          python -m pip install -e ".[dev]" nltk
+
+      - name: Download WordNet 3.0
+        working-directory: source
+        run: |
+          python - <<'PY'
+          import nltk
+          if not nltk.download("wordnet", quiet=False):
+              raise SystemExit("WordNet download failed")
+          PY
+
+      - name: Download Universal Dependencies English EWT
+        working-directory: source
+        run: |
+          mkdir -p data/english
+          curl --fail --location --silent --show-error \
+            https://github.com/UniversalDependencies/UD_English-EWT/archive/refs/heads/master.zip \
+            --output /tmp/ud-english-ewt.zip
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          with ZipFile("/tmp/ud-english-ewt.zip") as archive:
+              names = [name for name in archive.namelist() if name.endswith(".conllu") and "/en_ewt-" in name]
+              if not names:
+                  raise SystemExit("No EWT CoNLL-U files found")
+              target = Path("data/english")
+              for name in names:
+                  (target / Path(name).name).write_bytes(archive.read(name))
+              print(f"extracted {len(names)} CoNLL-U files")
+          PY
+
+      - name: Build semantic and grammatical English corpus
+        working-directory: source
+        run: python scripts/build_english_corpus.py
+
+      - name: Run project tests
+        working-directory: source
+        run: python -m pytest
+
+      - name: Train English foundation candidate
+        working-directory: source
+        run: |
+          rid-gpt-train --text artifacts/english-foundation-corpus.txt \
+            --checkpoint artifacts/rid-gpt-english-foundation.json \
+            --experiment-name english-word-meaning-grammar-foundation \
+            --steps 900 --batch-size 2 --context-length 64 \
+            --model-dim 48 --heads 4 --layers 2 \
+            --learning-rate 0.0005 --validation-fraction 0.1 \
+            --evaluation-batches 8 --seed 41
+
+      - name: Evaluate English understanding prompts
+        working-directory: source
+        run: |
+          rid-gpt-evaluate --checkpoint artifacts/rid-gpt-english-foundation.json \
+            --prompts experiments/english-foundation-prompts.json \
+            --output artifacts/english-foundation-samples.json --tokens 160
+
+      - name: Upload corpus, provenance, checkpoint, metrics and samples
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rid-gpt-english-foundation-${{ github.sha }}
+          path: |
+            source/artifacts/english-foundation-corpus.txt
+            source/data/english/manifest.json
+            source/artifacts/rid-gpt-english-foundation.json
+            source/artifacts/rid-gpt-english-foundation.json.training.json
+            source/artifacts/english-foundation-samples.json
+            source/experiments/english-foundation-prompts.json
+          if-no-files-found: warn
+          retention-days: 30

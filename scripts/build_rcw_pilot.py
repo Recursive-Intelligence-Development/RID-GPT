@@ -91,8 +91,8 @@ def build_heldout(count: int = 18) -> list[dict]:
         prompts.append({
             "id": f"heldout-arithmetic-{i:03d}",
             "capability": "arithmetic",
-            "prompt": f"Calculate {left} * {multiplier} + {addend}.\\nAnswer:",
-            "expected_answer": f"answer = {total}",
+            "prompt": f"CAP=arith|Q:{left}*{multiplier}+{addend}|A:",
+            "expected_answer": str(total),
         })
 
         denominator = (i % 4) + 2
@@ -101,8 +101,8 @@ def build_heldout(count: int = 18) -> list[dict]:
         prompts.append({
             "id": f"heldout-fraction-{i:03d}",
             "capability": "fraction-operations",
-            "prompt": f"Solve y / {denominator} = {quotient}.\\nAnswer:",
-            "expected_answer": f"y = {numerator}",
+            "prompt": f"CAP=frac|Q:y/{denominator}={quotient}|A:",
+            "expected_answer": str(numerator),
         })
 
         coefficient = (i % 5) + 2
@@ -113,8 +113,8 @@ def build_heldout(count: int = 18) -> list[dict]:
         prompts.append({
             "id": f"heldout-algebra-{i:03d}",
             "capability": "fractional-linear-equations",
-            "prompt": f"Solve ({coefficient} * x + {constant}) / {divisor} = {right_side}. Show the steps.\\nSolution:",
-            "expected_answer": f"x = {x_value}",
+            "prompt": f"CAP=algebra|Q:({coefficient}x+{constant})/{divisor}={right_side}|A:",
+            "expected_answer": str(x_value),
             "parameters": {
                 "coefficient": coefficient,
                 "constant": constant,

@@ -147,10 +147,10 @@ jobs:
           checkpoint = root / "random-seed-17.json"
           assert report.is_file() and checkpoint.is_file()
           assert item["final_training_loss"] >= 0
-          assert 0.0 <= item["overall_accuracy"] <= 1.0
+          assert 0.0 <= item["heldout_accuracy"] <= 1.0
           print("DIAGNOSTIC VERIFIED: one baseline run has a report, checkpoint and held-out metrics")
-          print(f"steps=50 loss={item['final_training_loss']:.6f} heldout_accuracy={item['overall_accuracy']:.3f}")
-          print(f"by_capability={item['by_capability']}")
+          print(f"steps=50 loss={item['final_training_loss']:.6f} heldout_accuracy={item['heldout_accuracy']:.3f}")
+          print(f"by_capability={item['heldout_by_capability']}")
           PY
 
       - name: Preserve diagnostic data, report, samples and checkpoint

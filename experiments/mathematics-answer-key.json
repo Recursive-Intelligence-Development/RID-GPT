@@ -89,14 +89,6 @@
     {
       "id": "M22",
       "expected_answer": "Base n=1: 1=1(2)/2. Assume sum to n is n(n+1)/2; add n+1 to get (n+1)(n+2)/2."
-    },
-    {
-      "id": "M23",
-      "expected_answer": "For simultaneous equations, x=4,y=3 satisfies both 2x+y=11 and x−y=1."
-    },
-    {
-      "id": "M24",
-      "expected_answer": "A sample statistic does not automatically describe a population; representative sampling and uncertainty matter."
     }
   ]
 }

@@ -150,7 +150,7 @@ def encode_conversations(records, tokenizer):
             byte_offset += len(content.encode("utf-8"))
             if role == "assistant":
                 supervised_ranges.append((content_start, byte_offset))
-            pieces.append("\\n")
+            pieces.append("\n")
             byte_offset += 1
         if record_index < len(records) - 1:
             pieces.append("\\n")

@@ -76,7 +76,7 @@ def train_conversations_main(argv=None):
     parser.add_argument("--evaluation-batches", type=int, default=8)
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--tokenizer", choices=("byte", "bpe"), default="bpe")
-    parser.add_argument("--vocab-size", type=int, default=512)
+    parser.add_argument("--vocab-size", type=int, default=320)
     parser.add_argument("--tokenizer-sample-bytes", type=int, default=100_000)
     parser.add_argument("--max-train-conversations", type=int, default=3000)
     parser.add_argument("--max-validation-conversations", type=int, default=500)

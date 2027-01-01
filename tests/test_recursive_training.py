@@ -140,7 +140,7 @@ def test_parent_acceptance_rejects_target_regression_and_anchor_regression(tmp_p
     with pytest.raises(ValueError, match="did not improve the targeted"):
         validate_parent_acceptance(path, checkpoint)
 
-    review = valid_review(checkpoint, anchor_candidate=3.5, anchor_parent=4.5)
+    review = valid_review(checkpoint, anchor_candidate=4.0, anchor_parent=5.0)
     path.write_text(json.dumps(review), encoding="utf-8")
     with pytest.raises(ValueError, match="regresses"):
         validate_parent_acceptance(path, checkpoint)

@@ -92,7 +92,7 @@ Each example must contain a verified prompt, target and evidence. The graph comp
 Install the current RID-GPT package and its development extras:
 
 ~~~bash
-python -m pip install --upgrade "ridpy>=3.2.0,<4" "rid-gpt[dev]"
+python -m pip install -e ".[dev]"
 ~~~
 
 From a RID-GPT source checkout, run one baseline cycle:

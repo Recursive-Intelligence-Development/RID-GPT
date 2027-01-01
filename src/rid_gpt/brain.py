@@ -307,6 +307,11 @@ class BrainEvolutionRegistry:
             )
             if candidate_id not in registry._decisions:
                 raise ValueError("registry review evidence has no recorded decision")
+            recomputed = qualify_human_review(
+                registry._candidates[candidate_id], registry._reviews[candidate_id]
+            )
+            if asdict(recomputed) != asdict(registry._decisions[candidate_id]):
+                raise ValueError("registry decision does not match its saved review evidence")
         champion_id = payload.get("champion_id")
         if champion_id is not None:
             if champion_id not in registry._candidates:

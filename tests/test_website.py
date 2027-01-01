@@ -54,10 +54,10 @@ def test_page_uses_external_event_listeners_not_inline_handlers():
 
 def test_website_is_cli_first_and_documents_launch_command():
     source = (WEB / "index.html").read_text(encoding="utf-8")
-    assert "A CLI-FIRST LANGUAGE MODEL" in source
+    assert "Terminal-first" in source
     assert "RIDGPT" in source
-    assert "YOUR TERMINAL" in source
-    assert "INFERENCE ENDPOINT REQUIRED" not in source
+    assert "The primary experience is the command line" in source
+    assert "no model is running" in source
 
 
 def test_website_documents_platform_installers_and_release_state():

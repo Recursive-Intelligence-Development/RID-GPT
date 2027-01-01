@@ -133,7 +133,7 @@ def build_recursive_corpus(
 
 
 def validate_parent_acceptance(path: str | Path, checkpoint_path: str | Path) -> dict:
-    """Require a completed two-reviewer acceptance record before warm-starting."""
+    """Require a completed, two-reviewer, regression-aware acceptance record."""
     payload = json.loads(Path(path).read_text(encoding="utf-8"))
     if not isinstance(payload, dict) or payload.get("format") != REVIEW_FORMAT:
         raise ValueError(f"parent review must use {REVIEW_FORMAT}")
@@ -146,14 +146,15 @@ def validate_parent_acceptance(path: str | Path, checkpoint_path: str | Path) ->
     reviewers = payload.get("reviewers")
     if not isinstance(samples, list) or not samples:
         raise ValueError("parent review must contain evaluated samples")
-    if not isinstance(reviewers, list) or len(reviewers) < 2:
+    if not isinstance(reviewers, list) or len(reviewers) < 2 or any(not isinstance(r, dict) for r in reviewers):
         raise ValueError("parent checkpoint needs at least two independent reviewers")
-    reviewer_ids = [r.get("reviewer_id", "").strip() for r in reviewers if isinstance(r, dict)]
+    reviewer_ids = [r.get("reviewer_id", "").strip() for r in reviewers]
     if len(reviewer_ids) < 2 or any(not value for value in reviewer_ids) or len(set(reviewer_ids)) != len(reviewer_ids):
         raise ValueError("parent review needs two distinct, non-empty reviewer IDs")
 
     dimensions = ("relevance", "readability", "coherence", "task_fulfilment")
-    per_sample_scores = [[] for _ in samples]
+    candidate_scores = [[] for _ in samples]
+    parent_scores = [[] for _ in samples]
     for reviewer in reviewers:
         ratings = reviewer.get("ratings")
         if not isinstance(ratings, list) or len(ratings) != len(samples):
@@ -166,22 +167,51 @@ def validate_parent_acceptance(path: str | Path, checkpoint_path: str | Path) ->
             if type(sample_index) is not int or sample_index < 0 or sample_index >= len(samples) or sample_index in seen_indices:
                 raise ValueError("review ratings must reference each sample exactly once")
             seen_indices.add(sample_index)
-            if rating.get("critical_failure") is not False:
-                raise ValueError("parent review contains an unresolved critical failure")
-            values = []
+            candidate = rating.get("candidate")
+            if not isinstance(candidate, dict):
+                raise ValueError("every sample requires candidate ratings")
+            if candidate.get("critical_failure") is not False:
+                raise ValueError("parent review contains an unresolved candidate critical failure")
+            candidate_values = []
             for dimension in dimensions:
-                score = rating.get(dimension)
+                score = candidate.get(dimension)
                 if type(score) not in (int, float) or not 1 <= score <= 5:
-                    raise ValueError(f"every sample needs a 1-5 {dimension} score")
-                values.append(float(score))
-            per_sample_scores[sample_index].append(sum(values) / len(values))
+                    raise ValueError(f"every candidate sample needs a 1-5 {dimension} score")
+                candidate_values.append(float(score))
+            candidate_scores[sample_index].append(sum(candidate_values) / len(candidate_values))
+
+            if samples[sample_index].get("parent_output") is not None:
+                parent = rating.get("parent")
+                if not isinstance(parent, dict):
+                    raise ValueError("later-round samples require parent checkpoint ratings")
+                if parent.get("critical_failure") is not False:
+                    raise ValueError("parent output has an unresolved critical failure")
+                parent_values = []
+                for dimension in dimensions:
+                    score = parent.get(dimension)
+                    if type(score) not in (int, float) or not 1 <= score <= 5:
+                        raise ValueError(f"every parent sample needs a 1-5 {dimension} score")
+                    parent_values.append(float(score))
+                parent_scores[sample_index].append(sum(parent_values) / len(parent_values))
         if seen_indices != set(range(len(samples))):
             raise ValueError("each reviewer must score every sample exactly once")
 
     passed = sum(
-        1 for reviewer_scores in per_sample_scores
-        if reviewer_scores and sum(reviewer_scores) / len(reviewer_scores) >= 4.0
+        1 for scores in candidate_scores
+        if scores and sum(scores) / len(scores) >= 4.0
     )
     if passed / len(samples) < 0.8:
-        raise ValueError("parent review does not meet the 80% sample acceptance threshold")
+        raise ValueError("candidate does not meet the 80% absolute sample acceptance threshold")
+
+    targeted_deltas = []
+    for index, sample in enumerate(samples):
+        candidate_average = sum(candidate_scores[index]) / len(candidate_scores[index])
+        if sample.get("parent_output") is not None:
+            parent_average = sum(parent_scores[index]) / len(parent_scores[index])
+            if sample.get("track") == "anchor" and candidate_average < parent_average - 0.5:
+                raise ValueError("candidate regresses by more than 0.5 on a stable anchor prompt")
+            if sample.get("track") == "targeted":
+                targeted_deltas.append(candidate_average - parent_average)
+    if targeted_deltas and sum(targeted_deltas) / len(targeted_deltas) < 0.25:
+        raise ValueError("candidate did not improve the targeted skills by the required 0.25 average points")
     return payload

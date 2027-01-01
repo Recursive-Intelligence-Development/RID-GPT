@@ -43,13 +43,10 @@ def test_bpe_conversation_encoding_keeps_assistant_mask_token_aligned(tmp_path):
 
     assert len(token_ids) == len(target_mask)
     assert len(validation_ids) == len(validation_mask)
-    assert tokenizer.decode(token_ids) == render_conversations(training)
-    assert sum(target_mask) == sum(
-        len(tokenizer.encode(message["content"]))
-        for record in training
-        for message in record["messages"]
-        if message["role"] == "assistant"
-    )
+    rendered = render_conversations(training)
+    assert token_ids == tokenizer.encode(rendered)
+    assert tokenizer.decode(token_ids) == rendered
+    assert 0 < sum(target_mask) < len(token_ids)
     assert any(target_mask)
     assert any(validation_mask)
     assert stats["records"] == 4

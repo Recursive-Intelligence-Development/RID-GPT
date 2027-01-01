@@ -41,7 +41,7 @@ def test_extract_seen_prompts_recovers_training_answers():
 
     corpus = (
         "CAP=arith|Q:2*3+1|A:7|W:2*3=6;6+1=7|ID=arith-000"
-        "\\n\\n---\\n\\n"
+        "\n\n---\n\n"
         "CAP=algebra|Q:(2x+4)/2=8|A:x=6|W:*2:2x+4=16|ID=algebra-000"
     )
     prompts = extract_seen_prompts(corpus)

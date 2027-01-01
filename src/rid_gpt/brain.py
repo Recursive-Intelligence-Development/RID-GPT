@@ -8,7 +8,6 @@ become the champion. It never trains or promotes a model automatically.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-import hashlib
 import json
 from pathlib import Path
 from typing import Mapping, Sequence
@@ -177,6 +176,7 @@ class BrainEvolutionRegistry:
     def __init__(self):
         self._candidates: dict[str, CandidateManifest] = {}
         self._decisions: dict[str, ReviewDecision] = {}
+        self._reviews: dict[str, tuple[ReviewerRecord, ...]] = {}
         self._champion_id: str | None = None
 
     @property
@@ -205,6 +205,7 @@ class BrainEvolutionRegistry:
             raise ValueError("review decisions are immutable; register a new candidate to retry")
         decision = qualify_human_review(self._candidates[candidate_id], reviewers)
         self._decisions[candidate_id] = decision
+        self._reviews[candidate_id] = tuple(reviewers)
         return decision
 
     def promote(self, candidate_id: str) -> CandidateManifest:
@@ -231,6 +232,23 @@ class BrainEvolutionRegistry:
                 for manifest in self._candidates.values()
             ],
             "decisions": {key: asdict(value) for key, value in self._decisions.items()},
+            "reviews": {
+                candidate_id: [
+                    {
+                        "reviewer_id": reviewer.reviewer_id,
+                        "reviews": [
+                            {
+                                "sample_id": item.sample_id,
+                                "scores": dict(item.scores),
+                                "critical_failures": list(item.critical_failures),
+                            }
+                            for item in reviewer.reviews
+                        ],
+                    }
+                    for reviewer in reviewer_records
+                ]
+                for candidate_id, reviewer_records in self._reviews.items()
+            },
         }
         destination = Path(path)
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -270,6 +288,25 @@ class BrainEvolutionRegistry:
                 critical_failures=tuple(raw["critical_failures"]),
                 reasons=tuple(raw["reasons"]),
             )
+        for candidate_id, reviewer_records in payload.get("reviews", {}).items():
+            if candidate_id not in registry._candidates:
+                raise ValueError("registry reviews reference an unknown candidate")
+            registry._reviews[candidate_id] = tuple(
+                ReviewerRecord(
+                    reviewer_id=item["reviewer_id"],
+                    reviews=tuple(
+                        SampleScore(
+                            sample_id=score["sample_id"],
+                            scores=score["scores"],
+                            critical_failures=tuple(score.get("critical_failures", [])),
+                        )
+                        for score in item["reviews"]
+                    ),
+                )
+                for item in reviewer_records
+            )
+            if candidate_id not in registry._decisions:
+                raise ValueError("registry review evidence has no recorded decision")
         champion_id = payload.get("champion_id")
         if champion_id is not None:
             if champion_id not in registry._candidates:

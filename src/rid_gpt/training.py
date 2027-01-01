@@ -33,20 +33,32 @@ def sample_batch(token_ids, batch_size, context_length, *, seed=0):
     return inputs, targets
 
 
-def sample_batch_masked(token_ids, target_mask, batch_size, context_length, *, seed=0):
-    """Sample windows containing supervised targets and return their aligned mask."""
+def _masked_window_starts(token_ids, target_mask, context_length):
     if len(token_ids) <= context_length:
         raise ValueError("training corpus must contain more tokens than context_length")
     _validate_mask(target_mask, len(token_ids), "target_mask")
-    if type(batch_size) is not int or batch_size <= 0:
-        raise ValueError("batch_size must be a positive integer")
     prefix = [0]
     for value in target_mask:
         prefix.append(prefix[-1] + bool(value))
-    starts = [
+    starts = tuple(
         start for start in range(len(token_ids) - context_length)
         if prefix[start + context_length + 1] - prefix[start + 1] > 0
-    ]
+    )
+    if not starts:
+        raise ValueError("target_mask contains no supervised target window")
+    return starts
+
+
+def sample_batch_masked(
+    token_ids, target_mask, batch_size, context_length, *, seed=0, valid_starts=None,
+):
+    """Sample windows containing supervised targets and return their aligned mask."""
+    if type(batch_size) is not int or batch_size <= 0:
+        raise ValueError("batch_size must be a positive integer")
+    starts = (
+        _masked_window_starts(token_ids, target_mask, context_length)
+        if valid_starts is None else valid_starts
+    )
     if not starts:
         raise ValueError("target_mask contains no supervised target window")
     rng = random.Random(seed)
@@ -121,20 +133,25 @@ def train(
     if validation_corpus is not None:
         _validate_mask(validation_target_mask, len(validation_corpus), "validation_target_mask")
 
+    training_starts = None
     if target_mask is None:
         sample_batch(corpus, batch_size, model.config.context_length, seed=seed)
     else:
-        sample_batch_masked(
-            corpus, target_mask, batch_size, model.config.context_length, seed=seed,
+        training_starts = _masked_window_starts(
+            corpus, target_mask, model.config.context_length,
         )
+        sample_batch_masked(
+            corpus, target_mask, batch_size, model.config.context_length,
+            seed=seed, valid_starts=training_starts,
+        )
+    validation_starts = None
     if validation_corpus is not None:
         if validation_target_mask is None:
             if len(validation_corpus) <= model.config.context_length:
                 raise ValueError("validation corpus must contain more tokens than context_length")
         else:
-            sample_batch_masked(
-                validation_corpus, validation_target_mask, 1,
-                model.config.context_length, seed=seed,
+            validation_starts = _masked_window_starts(
+                validation_corpus, validation_target_mask, model.config.context_length,
             )
 
     if optimizer is None:
@@ -158,7 +175,7 @@ def train(
         else:
             inputs, targets, batch_mask = sample_batch_masked(
                 corpus, target_mask, batch_size, model.config.context_length,
-                seed=seed + global_step,
+                seed=seed + global_step, valid_starts=training_starts,
             )
         x = model.engine.tensor(inputs, (batch_size, model.config.context_length), dtype=DType.INT64)
         y = model.engine.tensor(targets, (batch_size, model.config.context_length), dtype=DType.INT64)

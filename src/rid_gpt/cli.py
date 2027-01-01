@@ -75,12 +75,14 @@ def train_main():
             "validation_fraction": args.validation_fraction,
             "evaluation_batches": args.evaluation_batches,
             "experiment_name": args.experiment_name,
-            "tokenizer_fingerprint": tokenizer.fingerprint,
         }
         if model.config.to_dict() != config.to_dict():
             parser.error("resume model configuration differs from checkpoint")
         if model.tokenizer.fingerprint != tokenizer.fingerprint:
             parser.error("resume tokenizer differs from checkpoint/training split")
+        saved_tokenizer_fingerprint = state.get("tokenizer_fingerprint")
+        if saved_tokenizer_fingerprint is not None and saved_tokenizer_fingerprint != tokenizer.fingerprint:
+            parser.error("resume tokenizer fingerprint differs from checkpoint metadata")
         for key, value in expected.items():
             if state.get(key) != value:
                 parser.error(f"resume {key} differs from checkpoint; use the original experiment settings")

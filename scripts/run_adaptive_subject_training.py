@@ -27,6 +27,7 @@ def main():
     parser.add_argument("--heads", type=int, default=4)
     parser.add_argument("--layers", type=int, default=2)
     parser.add_argument("--learning-rate", type=float, default=0.0004)
+    parser.add_argument("--initialize-from", help="Warm-start the first chunk from an accepted checkpoint")
     args = parser.parse_args()
 
     checkpoint = Path(args.checkpoint)
@@ -61,6 +62,8 @@ def main():
             "--validation-fraction", "0.1", "--evaluation-batches", "8",
             "--seed", str(args.seed),
         ]
+        if first and args.initialize_from:
+            command.extend(["--initialize-from", args.initialize_from])
         if not first:
             command.append("--resume")
         chunk_started = time.monotonic()
@@ -102,6 +105,7 @@ def main():
             "chunks": chunks,
             "checkpoint": str(checkpoint),
             "training_log": str(log_path),
+            "parent_checkpoint": args.initialize_from,
         }
         progress_path.write_text(json.dumps(progress, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         first = False
@@ -127,6 +131,7 @@ def main():
         "chunks": chunks,
         "checkpoint": str(checkpoint),
         "training_log": str(log_path),
+        "parent_checkpoint": args.initialize_from,
     }
     progress_path.write_text(json.dumps(progress, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps(progress, indent=2, sort_keys=True), flush=True)

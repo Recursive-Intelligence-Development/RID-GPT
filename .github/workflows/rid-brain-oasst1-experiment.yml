@@ -1,0 +1,90 @@
+name: RID Brain OASST1 conversation experiment
+
+on:
+  workflow_dispatch:
+    inputs:
+      steps:
+        description: Additional training steps
+        required: true
+        default: "500"
+        type: string
+  push:
+    branches: ["feat/conversation-learning-oasst1"]
+    paths:
+      - ".github/workflows/rid-brain-oasst1-experiment.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rid-brain-oasst1-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  train-and-evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Download RID-GPT source archive
+        run: |
+          curl --fail --location --silent --show-error \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}" \
+            --output source.tar.gz
+          mkdir source
+          tar -xzf source.tar.gz --strip-components=1 -C source
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install RIDPy and RID-GPT corpus tools
+        working-directory: source
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ridpy
+          python -m pip install -e ".[dev,corpus]"
+
+      - name: Run software tests
+        working-directory: source
+        run: python -m pytest
+
+      - name: Curate OASST1 with provenance and official held-out split
+        working-directory: source
+        run: rid-gpt-prepare-oasst1 --output-dir data/oasst1
+
+      - name: Train assistant-only RID Brain candidate
+        working-directory: source
+        env:
+          TRAIN_STEPS: ${{ inputs.steps || '500' }}
+        run: |
+          rid-gpt-train-conversations \
+            --train data/oasst1/train.jsonl \
+            --validation data/oasst1/validation.jsonl \
+            --checkpoint checkpoints/rid-gpt-oasst1-bpe.json \
+            --steps "${TRAIN_STEPS}" --batch-size 2 --context-length 64 \
+            --model-dim 64 --heads 4 --layers 2 \
+            --learning-rate 0.0005 --evaluation-batches 8 \
+            --tokenizer bpe --vocab-size 320 --tokenizer-sample-bytes 100000 \
+            --max-train-conversations 3000 --max-validation-conversations 500 \
+            --seed 17
+
+      - name: Generate fixed conversational evaluation samples
+        working-directory: source
+        run: |
+          rid-gpt-evaluate \
+            --checkpoint checkpoints/rid-gpt-oasst1-bpe.json \
+            --prompts experiments/conversation-prompts.json \
+            --output evaluation/oasst1-bpe-samples.json --tokens 96
+
+      - name: Upload model, provenance, and generated samples
+        uses: actions/upload-artifact@v4
+        with:
+          name: rid-brain-oasst1-bpe-${{ github.run_id }}
+          path: |
+            source/checkpoints/rid-gpt-oasst1-bpe.json
+            source/checkpoints/rid-gpt-oasst1-bpe.json.conversation-training.json
+            source/data/oasst1/manifest.json
+            source/evaluation/oasst1-bpe-samples.json
+          if-no-files-found: error
+          retention-days: 14

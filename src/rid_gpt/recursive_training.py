@@ -218,6 +218,9 @@ def validate_parent_acceptance(path: str | Path, checkpoint_path: str | Path) ->
                 raise ValueError("candidate regresses by more than 0.5 on a stable anchor prompt")
             if sample.get("track") == "targeted":
                 targeted_deltas.append(candidate_average - parent_average)
+    has_parent = any(sample.get("parent_output") is not None for sample in samples)
+    if has_parent and not targeted_deltas:
+        raise ValueError("later-round held-out suite must include targeted prompts for measured improvement")
     if targeted_deltas and sum(targeted_deltas) / len(targeted_deltas) < 0.25:
         raise ValueError("candidate did not improve the targeted skills by the required 0.25 average points")
     return payload

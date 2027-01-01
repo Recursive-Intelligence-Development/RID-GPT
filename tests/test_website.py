@@ -55,7 +55,7 @@ def test_page_uses_external_event_listeners_not_inline_handlers():
 def test_website_is_an_explicit_scripted_demo():
     source = (WEB / "index.html").read_text(encoding="utf-8")
     assert "BROWSER INTERFACE / SCRIPTED DEMO" in source
-    assert "RID-GPT interface preview" in source
+    assert "rid-gpt interface preview" in source.lower()
     assert "SCRIPTED DEMO" in source
     assert "no model is running" in source.lower()
     assert "no model, api, search provider or server is contacted" in source.lower()

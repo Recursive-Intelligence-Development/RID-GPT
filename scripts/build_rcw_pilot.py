@@ -80,9 +80,33 @@ def build_blocks(training_count: int = 24) -> tuple[list[dict], list[dict]]:
 
 
 def build_heldout(count: int = 18) -> list[dict]:
-    """Generate disjoint deterministic target equations for held-out scoring."""
+    """Generate disjoint deterministic arithmetic, fraction and algebra probes.
+
+    The count is per capability, so the default suite contains 54 prompts.
+    """
     prompts = []
     for i in range(count):
+        left = 40 + i
+        multiplier = (i % 6) + 2
+        addend = (i % 5) + 3
+        total = left * multiplier + addend
+        prompts.append({
+            "id": f"heldout-arithmetic-{i:03d}",
+            "capability": "arithmetic",
+            "prompt": f"Calculate {left} * {multiplier} + {addend}.\\nAnswer:",
+            "expected_answer": f"answer = {total}",
+        })
+
+        denominator = (i % 4) + 2
+        quotient = 30 + i
+        numerator = denominator * quotient
+        prompts.append({
+            "id": f"heldout-fraction-{i:03d}",
+            "capability": "fraction-operations",
+            "prompt": f"Solve y / {denominator} = {quotient}.\\nAnswer:",
+            "expected_answer": f"y = {numerator}",
+        })
+
         coefficient = (i % 5) + 2
         divisor = (i % 4) + 2
         x_value = divisor * (20 + i)
@@ -91,7 +115,7 @@ def build_heldout(count: int = 18) -> list[dict]:
         prompts.append({
             "id": f"heldout-algebra-{i:03d}",
             "capability": "fractional-linear-equations",
-            "prompt": f"Solve ({coefficient} * x + {constant}) / {divisor} = {right_side}. Show the steps.\nSolution:",
+            "prompt": f"Solve ({coefficient} * x + {constant}) / {divisor} = {right_side}. Show the steps.\\nSolution:",
             "expected_answer": f"x = {x_value}",
             "parameters": {
                 "coefficient": coefficient,
@@ -101,7 +125,6 @@ def build_heldout(count: int = 18) -> list[dict]:
             },
         })
     return prompts
-
 
 def compile_corpora(training_count: int = 24, ordering_seed: int = 7301) -> tuple[dict[str, str], dict]:
     blocks, links = build_blocks(training_count)

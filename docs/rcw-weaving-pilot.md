@@ -40,9 +40,9 @@ Evaluate each checkpoint on the same hidden, held-out problems:
 - fraction prerequisite accuracy;
 - algebra accuracy;
 - unseen algebra combinations requiring both prerequisite skills;
-- answer correctness and validity of the worked solution.
+- exact numeric answer correctness on each capability. The first pilot does not score explanation quality; that requires a separate blinded review stage.
 
-Use deterministic answer checking where possible. Have blinded reviewers assess explanations using a fixed rubric. Report each seed separately, mean and dispersion, and paired differences between arms. Also report training loss, wall time and memory, but do not treat lower training loss as proof of capability.
+Use deterministic answer checking. The current runner extracts the first numeric answer from each completion, so inspect raw samples for formatting failures and do not interpret this metric as proof of valid reasoning. Report each seed separately, mean and dispersion, and paired differences between arms. Also report training loss, wall time and memory, but do not treat lower training loss as proof of capability.
 
 ## Primary outcome and decision rule
 

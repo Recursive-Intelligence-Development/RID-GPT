@@ -55,6 +55,9 @@ def _load_prompts(path: Path) -> list[dict]:
             "track": record["track"],
             "topic": record["topic"].strip(),
         })
+    tracks = {item["track"] for item in prompts}
+    if "targeted" not in tracks or "anchor" not in tracks:
+        raise ValueError("held-out suite must include both targeted and anchor prompts")
     return prompts
 
 
@@ -240,6 +243,11 @@ def main() -> None:
     try:
         prompt_records = _load_prompts(prompts_path)
         held_out_prompts = [item["prompt"] for item in prompt_records]
+        base_text = base_path.read_text(encoding="utf-8")
+        normalised_base = " ".join(base_text.casefold().split())
+        for held_out_prompt in held_out_prompts:
+            if " ".join(held_out_prompt.casefold().split()) in normalised_base:
+                raise ValueError("held-out evaluation prompt appears in the base training corpus")
         corrections = load_reviewed_corrections(args.corrections, held_out_prompts) if args.corrections else []
         parent_hash = None
         if args.parent_checkpoint:
@@ -250,7 +258,7 @@ def main() -> None:
             parent_hash = sha256_file(parent_path)
 
         corpus, corpus_manifest = build_recursive_corpus(
-            base_path.read_text(encoding="utf-8"),
+            base_text,
             corrections,
             seed=args.seed,
             correction_repeats=args.correction_repeats,

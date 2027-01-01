@@ -68,6 +68,30 @@ def evaluate_checkpoint(model: GPTLanguageModel, prompts: list[dict], *, max_new
     }
 
 
+def extract_seen_prompts(corpus_text: str) -> list[dict]:
+    """Extract answer probes from demonstrations present in the training corpus."""
+    capability_names = {
+        "arith": "arithmetic",
+        "frac": "fraction-operations",
+        "algebra": "fractional-linear-equations",
+    }
+    prompts = []
+    for index, block in enumerate(corpus_text.split("\\n\\n---\\n\\n")):
+        match = re.search(r"^CAP=(arith|frac|algebra)\\|Q:(.*?)\\|A:(.*?)\\|W:", block, re.DOTALL)
+        if match is None:
+            continue
+        short, problem, answer = match.groups()
+        prompts.append({
+            "id": f"seen-{index:03d}",
+            "capability": capability_names[short],
+            "prompt": f"CAP={short}|Q:{problem}|A:",
+            "expected_answer": answer,
+        })
+    if not prompts:
+        raise ValueError("training corpus contains no parseable demonstration answers")
+    return prompts
+
+
 def validate_dataset(data_dir: Path, manifest: dict, heldout_payload: dict) -> tuple[dict[str, bytes], list[dict]]:
     """Fail closed if any corpus or held-out data differs from its manifest."""
     if manifest.get("format") != "rid-gpt-rcw-pilot-manifest-v1":
@@ -139,6 +163,10 @@ def run(args: argparse.Namespace) -> dict:
             )
             training_seconds = time.perf_counter() - training_started
             print(f"TRAINING_COMPLETE arm={arm} seed={seed} elapsed_seconds={training_seconds:.3f} steps={optimizer.step_count}", flush=True)
+            seen_prompts = extract_seen_prompts(corpus_text)
+            seen_evaluation = evaluate_checkpoint(
+                model, seen_prompts, max_new_tokens=args.max_new_tokens,
+            )
             evaluation = evaluate_checkpoint(
                 model, prompts, max_new_tokens=args.max_new_tokens,
             )
@@ -161,7 +189,8 @@ def run(args: argparse.Namespace) -> dict:
                 "config": config.to_dict(),
                 "final_training_loss": history[-1],
                 "checkpoint": str(checkpoint_path),
-                "evaluation": evaluation,
+                "seen_evaluation": seen_evaluation,
+                "heldout_evaluation": evaluation,
             }
             report_path = output_dir / f"{arm}-seed-{seed}.report.json"
             report_path.write_text(
@@ -172,14 +201,17 @@ def run(args: argparse.Namespace) -> dict:
                 "arm": arm,
                 "seed": seed,
                 "final_training_loss": history[-1],
-                "overall_accuracy": evaluation["overall_accuracy"],
-                "by_capability": evaluation["by_capability"],
+                "seen_accuracy": seen_evaluation["overall_accuracy"],
+                "seen_by_capability": seen_evaluation["by_capability"],
+                "heldout_accuracy": evaluation["overall_accuracy"],
+                "heldout_by_capability": evaluation["by_capability"],
                 "checkpoint_sha256": _sha256(checkpoint_path.read_bytes()),
                 "report": str(report_path),
             })
             print(
                 f"arm={arm} seed={seed} steps={optimizer.step_count} "
-                f"loss={history[-1]:.6f} heldout_accuracy={evaluation['overall_accuracy']:.3f}"
+                f"loss={history[-1]:.6f} seen_accuracy={seen_evaluation['overall_accuracy']:.3f} "
+                f"heldout_accuracy={evaluation['overall_accuracy']:.3f}"
             )
 
     summary = {

@@ -33,3 +33,20 @@ def test_dataset_validator_checks_all_hashes(tmp_path):
     (tmp_path / "rcw_weave.txt").write_text("tampered", encoding="utf-8")
     with pytest.raises(ValueError, match="hash"):
         validate_dataset(tmp_path, manifest, heldout_payload)
+
+
+
+def test_extract_seen_prompts_recovers_training_answers():
+    from scripts.run_rcw_pilot import extract_seen_prompts
+
+    corpus = (
+        "CAP=arith|Q:2*3+1|A:7|W:2*3=6;6+1=7|ID=arith-000"
+        "\\n\\n---\\n\\n"
+        "CAP=algebra|Q:(2x+4)/2=8|A:x=6|W:*2:2x+4=16|ID=algebra-000"
+    )
+    prompts = extract_seen_prompts(corpus)
+    assert len(prompts) == 2
+    assert prompts[0]["prompt"] == "CAP=arith|Q:2*3+1|A:"
+    assert prompts[0]["expected_answer"] == "7"
+    assert prompts[1]["capability"] == "fractional-linear-equations"
+    assert prompts[1]["expected_answer"] == "x=6"

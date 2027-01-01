@@ -1,9 +1,12 @@
 name: Sequential computer science and physics training
 on:
-  push:
+  workflow_run:
+    workflows:
+      - "English language foundation training"
+      - "Mathematics foundation training"
+      - "Logic and reasoning foundation training"
+    types: [completed]
     branches: ["experiments/math-and-reasoning-training"]
-    paths:
-      - ".github/workflows/sequential-computer-science-physics.yml"
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,9 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: experiments/math-and-reasoning-training
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

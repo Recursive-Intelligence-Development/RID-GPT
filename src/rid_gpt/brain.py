@@ -36,6 +36,7 @@ class CandidateManifest:
     checkpoint_sha256: str
     corpus_sha256: str
     prompts_sha256: str
+    samples_sha256: str
     software_revision: str
     seed: int
     decoding: Mapping[str, object]
@@ -48,7 +49,7 @@ class CandidateManifest:
             not isinstance(self.parent_id, str) or not self.parent_id.strip()
         ):
             raise ValueError("parent_id must be a non-empty string or None")
-        for name in ("checkpoint_sha256", "corpus_sha256", "prompts_sha256"):
+        for name in ("checkpoint_sha256", "corpus_sha256", "prompts_sha256", "samples_sha256"):
             _require_sha256(getattr(self, name), name)
         if not isinstance(self.software_revision, str) or not self.software_revision.strip():
             raise ValueError("software_revision must be a non-empty string")
@@ -271,6 +272,7 @@ class BrainEvolutionRegistry:
                 checkpoint_sha256=raw["checkpoint_sha256"],
                 corpus_sha256=raw["corpus_sha256"],
                 prompts_sha256=raw["prompts_sha256"],
+                samples_sha256=raw["samples_sha256"],
                 software_revision=raw["software_revision"],
                 seed=raw["seed"],
                 decoding=raw["decoding"],

@@ -15,6 +15,7 @@ def manifest(candidate_id="generation-0", parent_id=None):
         checkpoint_sha256="a" * 64,
         corpus_sha256="b" * 64,
         prompts_sha256="c" * 64,
+        samples_sha256="d" * 64,
         software_revision="test-revision",
         seed=17,
         decoding={"temperature": 0, "max_new_tokens": 80},

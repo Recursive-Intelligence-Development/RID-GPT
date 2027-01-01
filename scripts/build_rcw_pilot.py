@@ -19,7 +19,8 @@ def _block(identifier: str, capability: str, problem: str, solution: str, answer
         "fraction-operations": "frac",
         "fractional-linear-equations": "algebra",
     }[capability]
-    # Match the exact prompt prefix used by the held-out evaluator. Put the\n    # answer immediately after A: so greedy decoding is scored unambiguously.\n    text = f"CAP={short}|Q:{problem}|A:{answer}|W:{solution}|ID={identifier}"
+    # Match the held-out prompt prefix; place the answer immediately after A:.
+    text = f"CAP={short}|Q:{problem}|A:{answer}|W:{solution}|ID={identifier}"
     return {"id": identifier, "capability": capability, "text": text}
 
 def build_blocks(training_count: int = 24) -> tuple[list[dict], list[dict]]:

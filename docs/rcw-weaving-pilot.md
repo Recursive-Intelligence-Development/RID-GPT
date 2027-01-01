@@ -24,7 +24,7 @@ Build a multiset of atomic demonstration blocks. For every algebra target, assig
 2. **Easy-to-hard control:** all arithmetic blocks, then all fraction blocks, then all algebra target blocks.
 3. **RCW weave:** for each algebra target, place its assigned arithmetic demonstration, then its fraction demonstration, then that algebra target.
 
-This controls total example exposure and corpus size. Record SHA-256 hashes, byte/token counts, block IDs, ordering seed and the generated corpus for every arm. Confirm the three corpora have identical block multisets and identical token counts before training.
+This controls total example exposure and corpus size. Record SHA-256 hashes, byte/token counts, block IDs, ordering seed and the generated corpus for every arm. Confirm the three corpora have identical block multisets and identical UTF-8 byte counts before training. Because RID-GPT uses a byte tokenizer, UTF-8 byte counts are also token counts.
 
 ## Training controls
 
@@ -76,7 +76,7 @@ python scripts/run_rcw_pilot.py \
   --seeds 17,29,41 --steps 50
 ```
 
-The runner uses identical model settings and token budgets for each arm and seed. It saves resumable checkpoints, per-run reports, generated samples and a summary. Its automated score checks only the final numeric answer; it does not establish that the reasoning is valid. Explanation review remains a separate step.
+The runner uses identical model settings and token budgets for each arm and seed. It saves checkpoints containing model parameters and Adam optimizer moments, per-run reports, generated samples and a summary. The runner does not yet implement automatic resume. Its automated score checks the first numeric answer only; it does not establish that the reasoning is valid. Explanation review remains a separate step.
 
 ## Next implementation steps
 

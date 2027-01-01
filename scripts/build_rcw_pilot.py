@@ -14,15 +14,13 @@ from pathlib import Path
 
 
 def _block(identifier: str, capability: str, problem: str, solution: str, answer: str) -> dict:
-    text = (
-        f"Demonstration ID: {identifier}\n"
-        f"Capability: {capability}\n"
-        f"Problem: {problem}\n"
-        f"Worked solution: {solution}\n"
-        f"Answer: {answer}"
-    )
+    short = {
+        "arithmetic": "arith",
+        "fraction-operations": "frac",
+        "fractional-linear-equations": "algebra",
+    }[capability]
+    text = f"ID={identifier}|CAP={short}|Q:{problem}|W:{solution}|A:{answer}"
     return {"id": identifier, "capability": capability, "text": text}
-
 
 def build_blocks(training_count: int = 24) -> tuple[list[dict], list[dict]]:
     if type(training_count) is not int or training_count < 6:
@@ -39,8 +37,8 @@ def build_blocks(training_count: int = 24) -> tuple[list[dict], list[dict]]:
         arithmetic_id = f"arith-{i:03d}"
         blocks.append(_block(
             arithmetic_id, "arithmetic",
-            f"Calculate {p} * {q} + {(i % 5) + 1}.",
-            f"{p} * {q} = {p * q}; {p * q} + {(i % 5) + 1} = {total}.",
+            f"{p}*{q}+{(i % 5) + 1}",
+            f"{p}*{q}={p * q};{p * q}+{(i % 5) + 1}={total}",
             str(total),
         ))
 
@@ -50,9 +48,9 @@ def build_blocks(training_count: int = 24) -> tuple[list[dict], list[dict]]:
         fraction_id = f"fraction-{i:03d}"
         blocks.append(_block(
             fraction_id, "fraction-operations",
-            f"Solve y / {denominator} = {quotient}.",
-            f"Multiply both sides by {denominator}: y = {quotient} * {denominator} = {numerator}.",
-            f"y = {numerator}",
+            f"y/{denominator}={quotient}",
+            f"*{denominator}:y={quotient}*{denominator}={numerator}",
+            f"y={numerator}",
         ))
 
         coefficient = (i % 4) + 2
@@ -63,13 +61,13 @@ def build_blocks(training_count: int = 24) -> tuple[list[dict], list[dict]]:
         algebra_id = f"algebra-{i:03d}"
         blocks.append(_block(
             algebra_id, "fractional-linear-equations",
-            f"Solve ({coefficient} * x + {constant}) / {divisor} = {right_side}. Show the steps.",
+            f"({coefficient}x+{constant})/{divisor}={right_side}",
             (
-                f"Multiply both sides by {divisor}: {coefficient} * x + {constant} = "
-                f"{right_side * divisor}. Subtract {constant}: {coefficient} * x = "
-                f"{coefficient * x_value}. Divide by {coefficient}: x = {x_value}."
+                f"*{divisor}:{coefficient}x+{constant}={right_side * divisor};"
+                f"-{constant}:{coefficient}x={coefficient * x_value};"
+                f"/{coefficient}:x={x_value}"
             ),
-            f"x = {x_value}",
+            f"x={x_value}",
         ))
         target_links.append({
             "target": algebra_id,

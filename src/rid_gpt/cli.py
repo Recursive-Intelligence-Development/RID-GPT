@@ -36,7 +36,10 @@ def train_main():
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--experiment-name", default="baseline")
     parser.add_argument("--resume", action="store_true", help="Resume model and Adam state from --checkpoint")
+    parser.add_argument("--initialize-from", help="Warm-start weights from an accepted checkpoint; starts a new optimizer/corpus lineage")
     args = parser.parse_args()
+    if args.resume and args.initialize_from:
+        parser.error("--resume and --initialize-from cannot be used together")
 
     corpus_text = Path(args.text).read_text(encoding="utf-8")
     training_text, validation_text = split_text(corpus_text, args.validation_fraction)
@@ -53,6 +56,7 @@ def train_main():
     validation_hash = _sha256(validation_text)
     optimizer = None
     start_step = 0
+    parent_checkpoint_sha256 = None
 
     if args.resume:
         try:
@@ -77,6 +81,22 @@ def train_main():
         if optimizer.learning_rate != args.learning_rate:
             parser.error("resume learning rate differs from checkpoint")
         start_step = optimizer.step_count
+        parent_checkpoint_sha256 = state.get("parent_checkpoint_sha256")
+    elif args.initialize_from:
+        try:
+            model = load_checkpoint(args.initialize_from)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            parser.error(f"cannot initialize from checkpoint: {exc}")
+        parent_config = model.config.to_dict()
+        requested_config = config.to_dict()
+        parent_config.pop("seed", None)
+        requested_config.pop("seed", None)
+        if parent_config != requested_config:
+            parser.error("warm-start model dimensions/configuration must match the parent checkpoint")
+        # The successor keeps the parent's weights but starts a fresh optimizer
+        # because the training corpus/mixture is allowed to change between rounds.
+        model.config = config
+        parent_checkpoint_sha256 = hashlib.sha256(Path(args.initialize_from).read_bytes()).hexdigest()
     else:
         model = GPTLanguageModel(config)
 
@@ -102,6 +122,8 @@ def train_main():
         "evaluation_batches": args.evaluation_batches,
         "steps_completed": total_steps,
         "learning_rate": args.learning_rate,
+        "parent_checkpoint_sha256": parent_checkpoint_sha256,
+        "initialization": "warm_start_weights_new_optimizer" if parent_checkpoint_sha256 else "from_scratch",
     }
     save_checkpoint(model, args.checkpoint, optimizer=optimizer, training_state=state)
     report = {

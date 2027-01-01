@@ -1,7 +1,7 @@
 $ErrorActionPreference = "Stop"
 
 $Repo = "Recursive-Intelligence-Development/RID-GPT"
-$Asset = "rid_gpt-0.1.0.tar.gz"
+$Asset = "rid_gpt-0.2.0.tar.gz"
 $InstallRoot = Join-Path $env:LOCALAPPDATA "RID-GPT"
 $Venv = Join-Path $InstallRoot "venv"
 $BinDir = Join-Path $InstallRoot "bin"

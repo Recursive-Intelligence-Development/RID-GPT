@@ -1,0 +1,14 @@
+{
+  "prompts": [
+    {"id":"heldout-01","topic":"number-sense","track":"anchor","prompt":"Estimate 398 + 207 and explain your estimate."},
+    {"id":"heldout-02","topic":"number-sense","track":"anchor","prompt":"Explain why multiplying by zero gives zero."},
+    {"id":"heldout-03","topic":"fractions","track":"targeted","prompt":"Which is larger, 5/8 or 3/5? Justify your comparison."},
+    {"id":"heldout-04","topic":"fractions","track":"targeted","prompt":"Express 7/4 as a mixed number and explain."},
+    {"id":"heldout-05","topic":"linear-equations","track":"targeted","prompt":"Solve 4x - 7 = 21 and show the transformations."},
+    {"id":"heldout-06","topic":"linear-equations","track":"targeted","prompt":"A number is multiplied by 3 and then reduced by 8 to give 16. Find the number."},
+    {"id":"heldout-07","topic":"logic","track":"anchor","prompt":"If all squares are rectangles, does it follow that all rectangles are squares? Explain."},
+    {"id":"heldout-08","topic":"reasoning","track":"anchor","prompt":"Give one counterexample to the claim that every prime number is odd."},
+    {"id":"heldout-09","topic":"fractions","track":"targeted","prompt":"A recipe uses 3/4 cup of flour. How much flour is needed for half the recipe?"},
+    {"id":"heldout-10","topic":"language","track":"anchor","prompt":"Explain the difference between a fact and an opinion in two sentences."}
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "format": "rid-gpt-capability-graph-v1",
+  "capabilities": [
+    {
+      "id": "number-sense",
+      "name": "Number sense",
+      "depends_on": [],
+      "examples": [
+        {
+          "prompt": "Add 17 and 25.",
+          "target": "17 + 25 = 42.",
+          "evidence": "17 + 20 = 37, then 37 + 5 = 42."
+        }
+      ]
+    },
+    {
+      "id": "fractions",
+      "name": "Fractions",
+      "depends_on": ["number-sense"],
+      "examples": [
+        {
+          "prompt": "Simplify 12/18.",
+          "target": "12/18 = 2/3.",
+          "evidence": "Divide numerator and denominator by their greatest common divisor, 6."
+        }
+      ]
+    },
+    {
+      "id": "linear-equations",
+      "name": "Linear equations",
+      "depends_on": ["number-sense", "fractions"],
+      "examples": [
+        {
+          "prompt": "Solve 3x + 5 = 20.",
+          "target": "3x = 15, so x = 5.",
+          "evidence": "Subtract 5 from both sides, then divide both sides by 3."
+        }
+      ]
+    }
+  ]
+}

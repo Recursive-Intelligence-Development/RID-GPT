@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 REPO="Recursive-Intelligence-Development/RID-GPT"
-ASSET="rid_gpt-0.1.0.tar.gz"
+ASSET="rid_gpt-0.2.0.tar.gz"
 INSTALL_ROOT="${XDG_DATA_HOME:-$HOME/.local/share}/rid-gpt"
 BIN_DIR="${HOME}/.local/bin"
 VENV="${INSTALL_ROOT}/venv"
@@ -26,7 +26,7 @@ curl --fail --location --silent --show-error "$URL" --output "$TMP_DIR/$ASSET" |
   fail "Could not download $ASSET. Confirm that the latest GitHub Release includes this asset."
 curl --fail --location --silent --show-error "$RELEASE_BASE/SHA256SUMS" --output "$TMP_DIR/SHA256SUMS" ||
   fail "Could not download SHA256SUMS from the release."
-EXPECTED="$(awk '$2 == "rid_gpt-0.1.0.tar.gz" {print $1; exit}' "$TMP_DIR/SHA256SUMS")"
+EXPECTED="$(awk '$2 == "rid_gpt-0.2.0.tar.gz" {print $1; exit}' "$TMP_DIR/SHA256SUMS")"
 [[ "$EXPECTED" =~ ^[[:xdigit:]]{64}$ ]] || fail "Release checksum for $ASSET is missing or malformed."
 ACTUAL="$(sha256sum "$TMP_DIR/$ASSET" | awk '{print $1}')"
 [[ "$ACTUAL" == "$EXPECTED" ]] || fail "SHA-256 verification failed for $ASSET."

@@ -1,3 +1,4 @@
+# Re-trigger against the latest validated training and fine-tuning code.
 name: RID Brain OASST1 conversation experiment
 
 on:

@@ -53,6 +53,12 @@ rid-gpt-train --text data.txt --checkpoint checkpoints/run-a.json \
 
 Resume validates corpus hashes, split, configuration, seed, batch size, and optimizer settings. Version 1 checkpoints remain loadable for inference; version 2 checkpoints support training resumption.
 
+## Recursive capability development
+
+RID means **Recursive Intelligence Development**. The training aim is to make every development cycle inform the next: measure capability, identify weaknesses, add independently verified corrective examples, train a successor with stable replay, and accept it only after paired regression review.
+
+The first implementation is available through the `rid-gpt-recursive-cycle` command. Read [the recursive capability-development method](docs/recursive-capability-development.md) for the cycle, review requirements, input formats, and example commands. It does not trust unverified model-generated answers or promote checkpoints automatically.
+
 ## Generated-text evaluation
 
 The fixed prompt suite is in `experiments/prompts.json`. Evaluation saves generated continuations and diagnostic metrics:

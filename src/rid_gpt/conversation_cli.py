@@ -5,7 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from .checkpoint import load_training_checkpoint, save_checkpoint
+from .checkpoint import load_checkpoint, load_training_checkpoint, save_checkpoint
 from .config import GPTConfig
 from .corpus import encode_conversations, load_conversation_jsonl, render_conversations
 from .evaluation import evaluate, perplexity
@@ -74,6 +74,8 @@ def train_conversations_main(argv=None):
     parser.add_argument("--layers", type=int, default=2)
     parser.add_argument("--learning-rate", type=float, default=0.0005)
     parser.add_argument("--evaluation-batches", type=int, default=8)
+    parser.add_argument("--log-every", type=int, default=50)
+    parser.add_argument("--init-checkpoint", help="Optional pretrained checkpoint to fine-tune")
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--tokenizer", choices=("byte", "bpe"), default="bpe")
     parser.add_argument("--vocab-size", type=int, default=320)
@@ -83,8 +85,10 @@ def train_conversations_main(argv=None):
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args(argv)
 
-    if args.steps <= 0 or args.batch_size <= 0 or args.evaluation_batches <= 0:
-        parser.error("--steps, --batch-size and --evaluation-batches must be positive")
+    if args.steps <= 0 or args.batch_size <= 0 or args.evaluation_batches <= 0 or args.log_every <= 0:
+        parser.error("--steps, --batch-size, --evaluation-batches and --log-every must be positive")
+    if args.init_checkpoint and Path(args.init_checkpoint).resolve() == Path(args.checkpoint).resolve():
+        parser.error("--init-checkpoint and --checkpoint must be different files")
 
     train_path, validation_path = Path(args.train), Path(args.validation)
     train_bytes, validation_bytes = train_path.read_bytes(), validation_path.read_bytes()
@@ -109,22 +113,55 @@ def train_conversations_main(argv=None):
     selected_train_bytes = _records_bytes(train_records)
     selected_validation_bytes = _records_bytes(validation_records)
 
-    tokenizer_text = _tokenizer_sample(train_records, args.tokenizer_sample_bytes)
-    tokenizer = (
-        BPETokenizer.train(tokenizer_text, vocab_size=args.vocab_size)
-        if args.tokenizer == "bpe" else ByteTokenizer()
-    )
+    base_model = None
+    base_checkpoint_sha256 = None
+    if args.init_checkpoint:
+        base_path = Path(args.init_checkpoint)
+        base_bytes = base_path.read_bytes()
+        base_payload = json.loads(base_bytes.decode("utf-8"))
+        base_model = load_checkpoint(base_path)
+        tokenizer = base_model.tokenizer
+        config = base_model.config
+        expected_dimensions = {
+            "context_length": args.context_length,
+            "model_dim": args.model_dim,
+            "heads": args.heads,
+            "layers": args.layers,
+            "feedforward_dim": args.model_dim * 4,
+            "seed": args.seed,
+        }
+        for key, value in expected_dimensions.items():
+            if config.to_dict().get(key) != value:
+                parser.error(f"initial checkpoint {key} differs from requested fine-tuning configuration")
+        if args.tokenizer == "bpe" and not isinstance(tokenizer, BPETokenizer):
+            parser.error("initial checkpoint does not contain a BPE tokenizer")
+        if args.tokenizer == "byte" and not isinstance(tokenizer, ByteTokenizer):
+            parser.error("initial checkpoint does not contain a byte tokenizer")
+        base_state = base_payload.get("training_state") or {}
+        tokenizer_sample_bytes = base_state.get("tokenizer_sample_bytes")
+        tokenizer_sample_sha256 = base_state.get("tokenizer_sample_sha256")
+        if type(tokenizer_sample_bytes) is not int or not isinstance(tokenizer_sample_sha256, str):
+            parser.error("initial checkpoint is missing tokenizer-fit provenance")
+        base_checkpoint_sha256 = _sha256(base_bytes)
+    else:
+        tokenizer_text = _tokenizer_sample(train_records, args.tokenizer_sample_bytes)
+        tokenizer = (
+            BPETokenizer.train(tokenizer_text, vocab_size=args.vocab_size)
+            if args.tokenizer == "bpe" else ByteTokenizer()
+        )
+        tokenizer_sample_bytes = len(tokenizer_text.encode("utf-8"))
+        tokenizer_sample_sha256 = _sha256(tokenizer_text.encode("utf-8"))
+        config = GPTConfig(
+            vocab_size=tokenizer.vocab_size,
+            context_length=args.context_length,
+            model_dim=args.model_dim,
+            heads=args.heads,
+            layers=args.layers,
+            feedforward_dim=args.model_dim * 4,
+            seed=args.seed,
+        )
     training_ids, training_mask = encode_conversations(train_records, tokenizer)
     validation_ids, validation_mask = encode_conversations(validation_records, tokenizer)
-    config = GPTConfig(
-        vocab_size=tokenizer.vocab_size,
-        context_length=args.context_length,
-        model_dim=args.model_dim,
-        heads=args.heads,
-        layers=args.layers,
-        feedforward_dim=args.model_dim * 4,
-        seed=args.seed,
-    )
     if len(training_ids) <= config.context_length or len(validation_ids) <= config.context_length:
         parser.error("training and validation token sequences must exceed --context-length")
 
@@ -140,12 +177,14 @@ def train_conversations_main(argv=None):
         "validation_source_sha256": _sha256(validation_bytes),
         "max_train_conversations": args.max_train_conversations,
         "max_validation_conversations": args.max_validation_conversations,
+        "base_checkpoint_sha256": base_checkpoint_sha256,
+        "log_every": args.log_every,
         "seed": args.seed,
         "batch_size": args.batch_size,
         "tokenizer_fingerprint": tokenizer.fingerprint,
         "tokenizer_algorithm": tokenizer.algorithm,
-        "tokenizer_sample_bytes": len(tokenizer_text.encode("utf-8")),
-        "tokenizer_sample_sha256": _sha256(tokenizer_text.encode("utf-8")),
+        "tokenizer_sample_bytes": tokenizer_sample_bytes,
+        "tokenizer_sample_sha256": tokenizer_sample_sha256,
     }
 
     optimizer = None
@@ -165,6 +204,8 @@ def train_conversations_main(argv=None):
         if optimizer.learning_rate != args.learning_rate:
             parser.error("resume learning rate differs from checkpoint")
         start_step = optimizer.step_count
+    elif base_model is not None:
+        model = base_model
     else:
         model = GPTLanguageModel(config, tokenizer=tokenizer)
 
@@ -176,6 +217,7 @@ def train_conversations_main(argv=None):
         batch_size=args.batch_size,
         learning_rate=args.learning_rate,
         seed=args.seed,
+        log_every=args.log_every,
         validation_token_ids=validation_ids,
         validation_target_mask=validation_mask,
         evaluation_batches=args.evaluation_batches,
@@ -206,8 +248,8 @@ def train_conversations_main(argv=None):
         **state,
         "config": config.to_dict(),
         "tokenizer": tokenizer.to_dict(),
-        "tokenizer_sample_bytes": len(tokenizer_text.encode("utf-8")),
-        "tokenizer_sample_sha256": _sha256(tokenizer_text.encode("utf-8")),
+        "tokenizer_sample_bytes": tokenizer_sample_bytes,
+        "tokenizer_sample_sha256": tokenizer_sample_sha256,
         "training_tokens": len(training_ids),
         "validation_tokens": len(validation_ids),
         "training_supervised_tokens": sum(training_mask),

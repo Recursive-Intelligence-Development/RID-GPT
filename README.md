@@ -87,6 +87,33 @@ Compare held-out loss/perplexity directly only when corpus hashes match. Keep th
 
 GitHub Actions downloads Project Gutenberg eBook 11 (*Alice's Adventures in Wonderland*), trains the compact baseline, evaluates fixed prompts, and uploads the corpus, checkpoint, experiment report, and generated samples. Project Gutenberg public-domain status is jurisdiction-dependent; this is a reproducible benchmark rather than a general redistribution claim. See [experiment documentation](docs/experiments.md).
 
+## Conversational learning
+
+Install the optional corpus tools and curate the English OASST1 conversation dataset:
+
+```bash
+python -m pip install -e ".[corpus]"
+rid-gpt-prepare-oasst1 --output-dir data/oasst1
+```
+
+The curation step pins the resolved source revision, retains English messages that are non-deleted, non-synthetic, review-approved, and ready for export, and keeps the dataset's official train/validation splits separate by conversation tree. It selects a deterministic conversation path per tree and writes a provenance/license manifest. OASST1 is published under Apache-2.0; retain the source attribution and manifest when redistributing derived data.
+
+Train with assistant-only supervision and a byte-fallback BPE tokenizer:
+
+```bash
+rid-gpt-train-conversations \
+  --train data/oasst1/train.jsonl \
+  --validation data/oasst1/validation.jsonl \
+  --checkpoint checkpoints/rid-gpt-oasst1.json \
+  --steps 500 --batch-size 2 --context-length 64 \
+  --model-dim 64 --heads 4 --layers 2 \
+  --tokenizer bpe --vocab-size 320 --seed 17
+```
+
+Only assistant message bodies contribute to the training loss; user/system text is context. Tokenizer fitting uses a deterministic bounded sample of the training split only. Checkpoints preserve the tokenizer, Adam moments, step count, data hashes, selected conversation counts, and training configuration. Add `--resume` to continue the same run with matching data and settings.
+
+This is a path toward basic conversational competence, not proof of general understanding. Evaluate on held-out conversations and fixed task prompts, inspect generated text, and complete the two-reviewer quality protocol before making capability claims.
+
 ## Framework boundary
 
 RID-GPT consumes the published RIDPy package for tensor, neural-network, and autodiff primitives. The tokenizer, model architecture, training, evaluation, chat orchestration, Tavily adapter, inference API, website, and installers are maintained here. **Never put RID-GPT implementation files into the official RID repository.**

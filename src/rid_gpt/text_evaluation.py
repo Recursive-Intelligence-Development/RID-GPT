@@ -11,7 +11,9 @@ def _ngrams(tokens, n):
 
 
 def text_metrics(text):
-    tokens = ByteTokenizer().encode(text)
+    if not isinstance(text, str):
+        raise TypeError("text must be a string")
+    tokens = list(text.encode("utf-8"))
     if not tokens:
         return {"bytes": 0, "distinct_1": 0.0, "distinct_2": 0.0,
                 "repeated_4gram_fraction": 0.0, "byte_entropy_bits": 0.0}

@@ -349,6 +349,9 @@ class RIDBrain:
         """Train the current model and retain its optimizer for later steps."""
         from .training import train
 
+        training_options.setdefault(
+            "start_step", self.optimizer.step_count if self.optimizer is not None else 0
+        )
         history, optimizer = train(
             self.model, training_text, optimizer=self.optimizer, **training_options
         )

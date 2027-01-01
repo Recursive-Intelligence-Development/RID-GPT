@@ -7,7 +7,7 @@ from rid_v3.dtype import DType
 
 from .loss import next_token_cross_entropy
 from .model import GPTLanguageModel
-from .training import sample_batch, sample_batch_masked
+from .training import _masked_window_starts, sample_batch, sample_batch_masked
 
 
 def evaluate(
@@ -44,8 +44,10 @@ def evaluate(
         raise ValueError("batches must be a positive integer")
     if target_mask is None and len(tokens) <= model.config.context_length:
         raise ValueError("validation corpus must contain more tokens than context_length")
-    if target_mask is not None:
-        sample_batch_masked(tokens, target_mask, 1, model.config.context_length, seed=seed)
+    valid_starts = (
+        _masked_window_starts(tokens, target_mask, model.config.context_length)
+        if target_mask is not None else None
+    )
 
     was_training = model.training
     model.eval()
@@ -61,7 +63,7 @@ def evaluate(
                 else:
                     inputs, targets, batch_mask = sample_batch_masked(
                         tokens, target_mask, batch_size, model.config.context_length,
-                        seed=seed + index,
+                        seed=seed + index, valid_starts=valid_starts,
                     )
                 x = model.engine.tensor(
                     inputs, (batch_size, model.config.context_length), dtype=DType.INT64,

@@ -13,10 +13,14 @@ class ByteTokenizer:
     vocab_size = 256
     algorithm = "utf8-byte-v1"
 
-    def encode(self, text: str) -> list[int]:
+    def encode_with_offsets(self, text: str):
         if not isinstance(text, str):
             raise TypeError("text must be a string")
-        return list(text.encode("utf-8"))
+        raw = text.encode("utf-8")
+        return list(raw), [(index, index + 1) for index in range(len(raw))]
+
+    def encode(self, text: str) -> list[int]:
+        return self.encode_with_offsets(text)[0]
 
     def decode(self, token_ids) -> str:
         values = []
@@ -91,23 +95,27 @@ class BPETokenizer:
             merges.append(best_pair)
         return cls(merges)
 
-    def encode(self, text: str) -> list[int]:
+    def encode_with_offsets(self, text: str):
         if not isinstance(text, str):
             raise TypeError("text must be a string")
-        sequence = list(text.encode("utf-8"))
+        raw = text.encode("utf-8")
+        sequence = [(value, index, index + 1) for index, value in enumerate(raw)]
         for left, right in self.merges:
             merged_id = 256 + self._merge_ranks[(left, right)]
             output = []
             index = 0
             while index < len(sequence):
-                if index + 1 < len(sequence) and sequence[index] == left and sequence[index + 1] == right:
-                    output.append(merged_id)
+                if index + 1 < len(sequence) and sequence[index][0] == left and sequence[index + 1][0] == right:
+                    output.append((merged_id, sequence[index][1], sequence[index + 1][2]))
                     index += 2
                 else:
                     output.append(sequence[index])
                     index += 1
             sequence = output
-        return sequence
+        return [item[0] for item in sequence], [(item[1], item[2]) for item in sequence]
+
+    def encode(self, text: str) -> list[int]:
+        return self.encode_with_offsets(text)[0]
 
     def decode(self, token_ids) -> str:
         chunks = []

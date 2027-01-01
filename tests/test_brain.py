@@ -123,6 +123,10 @@ def test_rid_brain_exposes_learn_improve_evolve():
     )
     assert learned["steps_completed"] == 1
     assert learned["final_training_loss"] > 0
+    continued = brain.learn(
+        training, steps=1, batch_size=1, learning_rate=0.001, seed=18, log_every=1,
+    )
+    assert continued["steps_completed"] == 2
 
     measured = brain.improve(
         training, baseline_model=model, batch_size=1, batches=1, seed=23,

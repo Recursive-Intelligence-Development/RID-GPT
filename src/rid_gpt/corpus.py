@@ -121,23 +121,19 @@ def render_conversations(records):
 
 
 def encode_conversations(records, tokenizer):
-    """Return token IDs and a token-aligned mask supervising assistant content only.
+    """Return full-stream token IDs and mask tokens wholly inside assistant bodies.
 
-    Each header, message body, and separator is tokenized independently so the
-    mask remains correct for both byte and BPE tokenizers. Decoding concatenated
-    token payloads still reconstructs the rendered conversation exactly.
+    Tokenization is performed once over the exact rendered conversation, so
+    training IDs match inference IDs. Tokens that straddle an assistant/body
+    boundary are left unsupervised rather than assigning a partial token loss.
     """
     if not records:
         raise ValueError("records cannot be empty")
-    if not hasattr(tokenizer, "encode"):
-        raise TypeError("tokenizer must provide encode")
-    token_ids, target_mask = [], []
-
-    def append_segment(segment, supervised):
-        encoded = tokenizer.encode(segment)
-        token_ids.extend(encoded)
-        target_mask.extend([supervised] * len(encoded))
-
+    if not hasattr(tokenizer, "encode_with_offsets"):
+        raise TypeError("tokenizer must provide encode_with_offsets")
+    pieces = []
+    supervised_ranges = []
+    byte_offset = 0
     for record_index, record in enumerate(records):
         if not isinstance(record, dict) or not isinstance(record.get("messages"), list):
             raise ValueError("records must be normalized conversation objects")
@@ -145,17 +141,31 @@ def encode_conversations(records, tokenizer):
             role = message["role"]
             if role not in {"system", "user", "assistant"}:
                 raise ValueError(f"unsupported message role: {role!r}")
-            append_segment(f"{role.capitalize()}: ", False)
-            append_segment(message["content"], role == "assistant")
-            append_segment("\n", False)
+            header = f"{role.capitalize()}: "
+            content = message["content"]
+            pieces.append(header)
+            byte_offset += len(header.encode("utf-8"))
+            content_start = byte_offset
+            pieces.append(content)
+            byte_offset += len(content.encode("utf-8"))
+            if role == "assistant":
+                supervised_ranges.append((content_start, byte_offset))
+            pieces.append("\\n")
+            byte_offset += 1
         if record_index < len(records) - 1:
-            append_segment("\n", False)
+            pieces.append("\\n")
+            byte_offset += 1
+    rendered = "".join(pieces)
+    token_ids, offsets = tokenizer.encode_with_offsets(rendered)
+    target_mask = [
+        any(start <= token_start and token_end <= end for start, end in supervised_ranges)
+        for token_start, token_end in offsets
+    ]
     if len(token_ids) != len(target_mask):
         raise RuntimeError("token and supervision mask lengths diverged")
     if not any(target_mask):
         raise ValueError("conversation corpus contains no assistant target tokens")
     return token_ids, target_mask
-
 
 def _write_jsonl(path, records):
     payload = "".join(

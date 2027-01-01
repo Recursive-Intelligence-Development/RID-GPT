@@ -5,6 +5,7 @@ on:
     branches: ["experiments/math-and-reasoning-training"]
     paths:
       - "scripts/build_subject_corpus.py"
+      - "scripts/run_adaptive_subject_training.py"
       - "experiments/mathematics-foundation-prompts.json"
       - ".github/workflows/mathematics-foundation.yml"
 permissions:
@@ -30,30 +31,28 @@ jobs:
         run: python scripts/build_subject_corpus.py --subject mathematics
       - name: Run project tests
         run: python -m pytest
-      - name: Train mathematics candidate
+      - name: Train mathematics candidate with measured runtime budget
         run: |
-          rid-gpt-train --text artifacts/mathematics-foundation-corpus.txt \
+          python scripts/run_adaptive_subject_training.py \
+            --text artifacts/mathematics-foundation-corpus.txt \
             --checkpoint artifacts/rid-gpt-mathematics-foundation.json \
-            --experiment-name mathematics-foundation --steps 1200 \
-            --batch-size 2 --context-length 64 --model-dim 48 --heads 4 --layers 2 \
-            --learning-rate 0.0005 --validation-fraction 0.1 \
-            --evaluation-batches 8 --seed 53
-      - name: Evaluate held-out mathematics prompts
+            --experiment-name mathematics-foundation --seed 53 \
+            --max-minutes 95 --max-steps 10000 --pilot-steps 30 \
+            --chunk-steps 250 --batch-size 2 --context-length 64 \
+            --model-dim 64 --heads 4 --layers 2 --learning-rate 0.0004
+      - name: Evaluate fixed held-out mathematics prompts
         run: |
           rid-gpt-evaluate --checkpoint artifacts/rid-gpt-mathematics-foundation.json \
             --prompts experiments/mathematics-foundation-prompts.json \
-            --output artifacts/mathematics-foundation-samples.json --tokens 160
-      - name: Upload reproducibility bundle
+            --output artifacts/mathematics-foundation-samples.json --tokens 192
+      - name: Upload full reproducibility and review bundle
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rid-gpt-mathematics-foundation-${{ github.sha }}
+          name: rid-gpt-mathematics-foundation-\${{ github.sha }}
           path: |
-            artifacts/mathematics-foundation-corpus.txt
-            artifacts/mathematics-foundation-manifest.json
-            artifacts/rid-gpt-mathematics-foundation.json
-            artifacts/rid-gpt-mathematics-foundation.json.training.json
-            artifacts/mathematics-foundation-samples.json
+            artifacts/
             experiments/mathematics-foundation-prompts.json
+            experiments/subject-human-review-template.json
           if-no-files-found: warn
-          retention-days: 30
+          retention-days: 90

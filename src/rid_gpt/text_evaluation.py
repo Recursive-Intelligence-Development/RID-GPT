@@ -4,7 +4,6 @@ from collections import Counter
 import math
 
 from .generation import generate
-from .tokenizer import ByteTokenizer
 
 
 def _ngrams(tokens, n):
@@ -35,7 +34,7 @@ def evaluate_prompts(
 ):
     if not isinstance(prompts, list) or not prompts or any(not isinstance(p, str) or not p.strip() for p in prompts):
         raise ValueError("prompts must be a non-empty list of non-empty strings")
-    tokenizer = ByteTokenizer()
+    tokenizer = model.tokenizer
     results = []
     for index, prompt in enumerate(prompts):
         prompt_ids = tokenizer.encode(prompt)

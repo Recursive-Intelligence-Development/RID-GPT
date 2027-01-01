@@ -18,8 +18,8 @@ def test_three_corpora_have_identical_block_multisets_and_byte_counts():
 def test_rcw_places_each_prerequisite_pair_before_its_algebra_target():
     corpora, _ = compile_corpora(training_count=8, ordering_seed=4)
     blocks = corpora["rcw_weave"].strip().split("\\n\\n---\\n\\n")
-    ids = [next(line.split(": ", 1)[1] for line in block.splitlines()
-                if line.startswith("Demonstration ID:")) for block in blocks]
+    ids = [next(line.split("=", 1)[1].split("|", 1)[0] for line in block.splitlines()
+                if line.startswith("ID=")) for block in blocks]
     for index in range(0, len(ids), 3):
         assert ids[index].startswith("arith-")
         assert ids[index + 1].startswith("fraction-")

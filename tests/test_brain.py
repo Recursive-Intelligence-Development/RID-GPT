@@ -106,3 +106,31 @@ def test_child_generation_requires_registered_parent():
     registry = BrainEvolutionRegistry()
     with pytest.raises(ValueError, match="parent"):
         registry.register(manifest("generation-1", "generation-0"))
+
+
+def test_rid_brain_exposes_learn_improve_evolve():
+    from rid_gpt.brain import RIDBrain
+    from rid_gpt.config import GPTConfig
+    from rid_gpt.model import GPTLanguageModel
+
+    model = GPTLanguageModel(
+        GPTConfig(context_length=8, model_dim=8, heads=2, layers=1, feedforward_dim=16)
+    )
+    brain = RIDBrain(model)
+    training = "Learn improve evolve. " * 20
+    learned = brain.learn(
+        training, steps=1, batch_size=1, learning_rate=0.001, seed=17, log_every=1,
+    )
+    assert learned["steps_completed"] == 1
+    assert learned["final_training_loss"] > 0
+
+    measured = brain.improve(
+        training, baseline_model=model, batch_size=1, batches=1, seed=23,
+    )
+    assert measured["candidate_loss"] >= 0
+    assert measured["baseline_loss"] == measured["candidate_loss"]
+    assert measured["improved"] is False
+
+    decision = brain.evolve(manifest(), reviewers())
+    assert decision.passed
+    assert brain.registry.champion.candidate_id == "generation-0"

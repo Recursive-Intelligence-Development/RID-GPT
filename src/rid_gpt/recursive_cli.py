@@ -69,7 +69,7 @@ def _write_review_template(path: Path, round_number: int, checkpoint_hash: str,
             "readability": None,
             "coherence": None,
             "task_fulfilment": None,
-            "critical_failure": False,
+            "critical_failure": None,
             "evidence": "",
         }
 
@@ -242,6 +242,8 @@ def main() -> None:
 
     try:
         prompt_records = _load_prompts(prompts_path)
+        if args.parent_checkpoint and not any(item["track"] == "targeted" for item in prompt_records):
+            raise ValueError("recursive rounds after the baseline require targeted prompts as well as anchor prompts")
         held_out_prompts = [item["prompt"] for item in prompt_records]
         base_text = base_path.read_text(encoding="utf-8")
         normalised_base = " ".join(base_text.casefold().split())

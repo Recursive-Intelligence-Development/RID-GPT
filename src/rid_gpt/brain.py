@@ -325,3 +325,72 @@ class BrainEvolutionRegistry:
                 raise ValueError("registry champion has no passing review decision")
             registry._champion_id = champion_id
         return registry
+
+
+class RIDBrain:
+    """Small facade for the Learn -> Improve -> Evolve model lifecycle.
+
+    The class delegates tensor training/evaluation to RID-GPT's RIDPy-backed
+    engine and delegates generation promotion to the evidence-gated registry.
+    It does not claim intelligence or promote a candidate on loss alone.
+    """
+
+    def __init__(self, model, registry=None):
+        if model is None or not callable(getattr(model, "parameters", None)):
+            raise TypeError("model must expose model parameters")
+        self.model = model
+        self.registry = registry if registry is not None else BrainEvolutionRegistry()
+        if not isinstance(self.registry, BrainEvolutionRegistry):
+            raise TypeError("registry must be a BrainEvolutionRegistry")
+        self.optimizer = None
+        self.training_history: tuple[float, ...] = ()
+
+    def learn(self, training_text: str, **training_options) -> dict:
+        """Train the current model and retain its optimizer for later steps."""
+        from .training import train
+
+        history, optimizer = train(
+            self.model, training_text, optimizer=self.optimizer, **training_options
+        )
+        self.training_history = tuple(float(value) for value in history)
+        self.optimizer = optimizer
+        return {
+            "steps_completed": optimizer.step_count,
+            "final_training_loss": self.training_history[-1],
+            "loss_history": self.training_history,
+        }
+
+    def improve(self, validation_text: str, *, baseline_model=None, **evaluation_options) -> dict:
+        """Measure held-out loss and optionally compare against a fixed baseline."""
+        from .evaluation import evaluate, perplexity
+
+        candidate_loss = evaluate(self.model, validation_text, **evaluation_options)
+        result = {
+            "candidate_loss": candidate_loss,
+            "candidate_perplexity": perplexity(candidate_loss),
+            "baseline_loss": None,
+            "loss_delta": None,
+            "improved": None,
+        }
+        if baseline_model is not None:
+            baseline_loss = evaluate(
+                baseline_model, validation_text, **evaluation_options
+            )
+            result.update({
+                "baseline_loss": baseline_loss,
+                "loss_delta": candidate_loss - baseline_loss,
+                "improved": candidate_loss < baseline_loss,
+            })
+        return result
+
+    def evolve(
+        self,
+        manifest: CandidateManifest,
+        reviewers: Sequence[ReviewerRecord],
+    ) -> ReviewDecision:
+        """Record two independent reviews and promote only if all gates pass."""
+        self.registry.register(manifest)
+        decision = self.registry.review(manifest.candidate_id, reviewers)
+        if decision.passed:
+            self.registry.promote(manifest.candidate_id)
+        return decision

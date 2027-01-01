@@ -56,8 +56,8 @@ def _load_prompts(path: Path) -> list[dict]:
             "topic": record["topic"].strip(),
         })
     tracks = {item["track"] for item in prompts}
-    if "targeted" not in tracks or "anchor" not in tracks:
-        raise ValueError("held-out suite must include both targeted and anchor prompts")
+    if "anchor" not in tracks:
+        raise ValueError("held-out suite must include stable anchor prompts")
     return prompts
 
 

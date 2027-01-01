@@ -1,0 +1,176 @@
+{
+  "schema": "rid-human-values-source-catalog-v1",
+  "purpose": "Curated, rights-aware starting catalogue for the RID Brain human-values curriculum. Not exhaustive; links and metadata only unless the licence explicitly permits copying.",
+  "sources": [
+    {
+      "id": "udhr",
+      "title": "Universal Declaration of Human Rights",
+      "publisher": "United Nations",
+      "url": "https://www.un.org/en/about-us/universal-declaration-of-human-rights",
+      "type": "primary_international_instrument",
+      "language": "multilingual",
+      "license_note": "Official UN text; verify the applicable UN terms before redistributing a copy. Link to the canonical text by default.",
+      "topics": [
+        "dignity",
+        "equality",
+        "life",
+        "liberty",
+        "security",
+        "privacy",
+        "education",
+        "work",
+        "due_process",
+        "non_discrimination"
+      ]
+    },
+    {
+      "id": "unesco-ai-ethics",
+      "title": "Recommendation on the Ethics of Artificial Intelligence",
+      "publisher": "UNESCO",
+      "url": "https://www.unesco.org/en/legal-affairs/recommendation-ethics-artificial-intelligence",
+      "type": "international_ai_ethics_standard",
+      "language": "multilingual",
+      "license_note": "Use the official publication and check its stated reuse terms before copying or redistributing.",
+      "topics": [
+        "human_rights",
+        "dignity",
+        "do_no_harm",
+        "safety",
+        "privacy",
+        "diversity",
+        "inclusion",
+        "accountability",
+        "transparency",
+        "human_oversight",
+        "sustainability"
+      ]
+    },
+    {
+      "id": "oecd-ai-principles",
+      "title": "OECD AI Principles",
+      "publisher": "OECD",
+      "url": "https://www.oecd.org/en/topics/ai-principles.html",
+      "type": "international_policy_principles",
+      "language": "multilingual",
+      "license_note": "Link to official material; verify the page/publication reuse terms for any copied content.",
+      "topics": [
+        "human_centred_values",
+        "fairness",
+        "privacy",
+        "autonomy",
+        "transparency",
+        "robustness",
+        "accountability",
+        "labour_rights"
+      ]
+    },
+    {
+      "id": "nist-ai-rmf",
+      "title": "Artificial Intelligence Risk Management Framework (AI RMF 1.0)",
+      "publisher": "US National Institute of Standards and Technology",
+      "url": "https://www.nist.gov/publications/artificial-intelligence-risk-management-framework-ai-rmf-10",
+      "type": "technical_risk_framework",
+      "language": "English",
+      "license_note": "US government publication; check NIST terms and third-party notices for any embedded material.",
+      "topics": [
+        "validity",
+        "reliability",
+        "safety",
+        "security",
+        "resilience",
+        "accountability",
+        "transparency",
+        "explainability",
+        "privacy",
+        "fairness",
+        "risk_management"
+      ]
+    },
+    {
+      "id": "un-guiding-principles-business-human-rights",
+      "title": "Guiding Principles on Business and Human Rights",
+      "publisher": "Office of the UN High Commissioner for Human Rights",
+      "url": "https://www.ohchr.org/documents/publications/guidingprinciplesbusinesshr_en.pdf",
+      "type": "international_human_rights_framework",
+      "language": "English",
+      "license_note": "Official OHCHR publication; verify reuse terms before reproducing full text.",
+      "topics": [
+        "human_rights",
+        "due_diligence",
+        "prevention",
+        "mitigation",
+        "remedy",
+        "accountability",
+        "non_discrimination"
+      ]
+    },
+    {
+      "id": "un-sustainable-development-goals",
+      "title": "The 17 Sustainable Development Goals",
+      "publisher": "United Nations",
+      "url": "https://sdgs.un.org/goals",
+      "type": "international_development_framework",
+      "language": "multilingual",
+      "license_note": "Use canonical UN pages and verify reuse terms for associated materials.",
+      "topics": [
+        "poverty",
+        "health",
+        "education",
+        "equality",
+        "water",
+        "work",
+        "innovation",
+        "inequality",
+        "peace",
+        "justice",
+        "environment",
+        "partnership"
+      ]
+    },
+    {
+      "id": "oasst1",
+      "title": "Open Assistant Conversations (OASST1)",
+      "publisher": "LAION / Open Assistant contributors",
+      "url": "https://huggingface.co/datasets/OpenAssistant/oasst1",
+      "type": "human_generated_conversation_dataset",
+      "language": "multilingual",
+      "license": "Apache-2.0 (verify dataset card and individual record conditions)",
+      "license_note": "Retain dataset attribution and manifest; apply the dataset's stated licence and filtering requirements.",
+      "topics": [
+        "conversation",
+        "helpfulness",
+        "human_feedback",
+        "dialogue",
+        "multilinguality"
+      ]
+    }
+  ],
+  "ingestion_policy": {
+    "allowed_default": [
+      "canonical_link",
+      "bibliographic_metadata",
+      "short_independent_summary"
+    ],
+    "full_text_copying": "Only where public-domain status or an explicit compatible licence/permission has been verified.",
+    "required_metadata": [
+      "source_id",
+      "canonical_url",
+      "publisher",
+      "version_or_revision",
+      "retrieved_at",
+      "language",
+      "license",
+      "attribution",
+      "content_type",
+      "intended_use",
+      "content_warnings"
+    ],
+    "prohibited": [
+      "private_personal_data_without_valid_basis",
+      "unlicensed_bulk_copying",
+      "unattributed_republication",
+      "unreviewed_synthetic_sources_as_ground_truth"
+    ],
+    "review": "Human review for representativeness, factual quality, rights, privacy, bias, and harmful-content handling."
+  }
+}

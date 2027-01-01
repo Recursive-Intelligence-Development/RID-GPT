@@ -1,0 +1,138 @@
+name: Parallel public-domain corpus experiments
+
+on:
+  push:
+    branches: ["experiments/parallel-public-domain-corpora"]
+    paths:
+      - ".github/workflows/parallel-corpus-experiments.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  train:
+    name: Train on ${{ matrix.title }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - slug: pride-and-prejudice
+            title: Pride and Prejudice
+            book_id: "1342"
+            seed: "23"
+          - slug: frankenstein
+            title: Frankenstein
+            book_id: "84"
+            seed: "29"
+          - slug: sherlock-holmes
+            title: The Adventures of Sherlock Holmes
+            book_id: "1661"
+            seed: "31"
+
+    steps:
+      - name: Download RID-GPT source archive
+        run: |
+          curl --fail --location --silent --show-error \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}" \
+            --output source.tar.gz
+          mkdir source
+          tar -xzf source.tar.gz --strip-components=1 -C source
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install RIDPy and RID-GPT
+        working-directory: source
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ridpy
+          python -m pip install -e ".[dev]"
+
+      - name: Run software tests
+        working-directory: source
+        run: python -m pytest
+
+      - name: Download and normalize public-domain corpus
+        working-directory: source
+        env:
+          BOOK_ID: ${{ matrix.book_id }}
+          BOOK_SLUG: ${{ matrix.slug }}
+        run: |
+          mkdir -p data/${BOOK_SLUG} artifacts
+          curl --fail --location --silent --show-error \
+            "https://www.gutenberg.org/cache/epub/${BOOK_ID}/pg${BOOK_ID}.txt" \
+            --output "data/${BOOK_SLUG}/source.txt"
+          python - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          slug = os.environ["BOOK_SLUG"]
+          book_id = os.environ["BOOK_ID"]
+          source = Path(f"data/{slug}/source.txt").read_bytes()
+          raw = source.decode("utf-8-sig")
+          start = raw.find("*** START OF THE PROJECT GUTENBERG EBOOK")
+          end = raw.find("*** END OF THE PROJECT GUTENBERG EBOOK")
+          if start < 0 or end <= start:
+              raise SystemExit("Project Gutenberg boundary markers not found")
+          body = raw[raw.find("\\n", start) + 1:end].strip()
+          normalized = (body + "\\n").encode("utf-8")
+          if len(normalized) < 20000:
+              raise SystemExit("Corpus unexpectedly small")
+          target = Path(f"data/{slug}/train.txt")
+          target.write_bytes(normalized)
+          manifest = {
+              "dataset": "Project Gutenberg",
+              "ebook_id": book_id,
+              "source_url": f"https://www.gutenberg.org/ebooks/{book_id}",
+              "source_sha256": hashlib.sha256(source).hexdigest(),
+              "normalized_sha256": hashlib.sha256(normalized).hexdigest(),
+              "normalized_utf8_bytes": len(normalized),
+              "normalization": "UTF-8; strip Gutenberg header/footer; preserve body text",
+              "rights_note": "Public-domain status depends on jurisdiction; verify before redistribution."
+          }
+          Path(f"data/{slug}/manifest.json").write_text(
+              json.dumps(manifest, indent=2) + "\\n", encoding="utf-8"
+          )
+          print(json.dumps(manifest, indent=2))
+          PY
+
+      - name: Train independent model candidate
+        working-directory: source
+        env:
+          CORPUS: data/${{ matrix.slug }}/train.txt
+          CHECKPOINT: artifacts/${{ matrix.slug }}-candidate.json
+          EXPERIMENT: ${{ matrix.slug }}-500-step
+          SEED: ${{ matrix.seed }}
+        run: |
+          rid-gpt-train --text "${CORPUS}" --checkpoint "${CHECKPOINT}" \
+            --experiment-name "${EXPERIMENT}" --steps 500 --batch-size 2 \
+            --context-length 64 --model-dim 64 --heads 4 --layers 2 \
+            --learning-rate 0.0005 --validation-fraction 0.1 \
+            --evaluation-batches 8 --log-every 100 --seed "${SEED}"
+
+      - name: Generate fixed-prompt samples
+        working-directory: source
+        env:
+          CHECKPOINT: artifacts/${{ matrix.slug }}-candidate.json
+          OUTPUT: artifacts/${{ matrix.slug }}-samples.json
+        run: |
+          rid-gpt-evaluate --checkpoint "${CHECKPOINT}" \
+            --prompts experiments/prompts.json --output "${OUTPUT}" --tokens 120
+
+      - name: Upload corpus, checkpoint, metrics and samples
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rid-gpt-corpus-${{ matrix.slug }}-${{ github.run_id }}
+          path: |
+            source/data/${{ matrix.slug }}/
+            source/artifacts/${{ matrix.slug }}-candidate.json
+            source/artifacts/${{ matrix.slug }}-candidate.json.training.json
+            source/artifacts/${{ matrix.slug }}-samples.json
+          if-no-files-found: warn
+          retention-days: 30

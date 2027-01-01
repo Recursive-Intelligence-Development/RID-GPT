@@ -1,5 +1,6 @@
 import json
 
+from rid_gpt.conversation_cli import train_conversations_main
 from rid_gpt.corpus import load_conversation_jsonl, render_conversations
 
 

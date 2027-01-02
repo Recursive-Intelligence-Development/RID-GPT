@@ -3,9 +3,9 @@
 import random
 import time
 
-from rid_v3.autograd import backward
-from rid_v3.dtype import DType
-from rid_v3.optim import Adam
+from rid.autograd import backward
+from rid.dtype import DType
+from rid.optim import Adam
 
 from .loss import next_token_cross_entropy
 from .model import GPTLanguageModel

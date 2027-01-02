@@ -4,8 +4,8 @@ import json
 import math
 from pathlib import Path
 
-from rid_v3.optim import Adam
-from rid_v3.tensor import Tensor
+from rid.optim import Adam
+from rid.tensor import Tensor
 
 from .config import GPTConfig
 from .model import GPTLanguageModel

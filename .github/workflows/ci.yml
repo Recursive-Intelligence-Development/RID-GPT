@@ -99,7 +99,7 @@ jobs:
     steps:
       - name: Download RID-GPT source archive
         env:
-          SOURCE_REF: ${{ github.event.pull_request.head.sha }}
+          SOURCE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           curl --fail --location --silent --show-error \
             "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${SOURCE_REF}" \

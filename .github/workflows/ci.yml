@@ -175,9 +175,11 @@ jobs:
               checkpoint = root / f"{arm}-seed-{seed}.json"
               assert report.is_file() and checkpoint.is_file(), (arm, seed)
               item = by_key[(arm, seed)]
-              assert item["steps_completed"] == 50
-              assert item["training_token_budget"] == 25600
+              detail = json.loads(report.read_text())
+              assert detail["steps_completed"] == 50
+              assert detail["training_token_budget"] == 25600
               assert 0 <= item["heldout_accuracy"] <= 1
+              assert detail["corpus_sha256"] == summary["dataset_manifest"]["corpus_sha256"][arm]
           primary = "fractional-linear-equations"
           paired = {}
           for control in ("random", "easy_to_hard"):

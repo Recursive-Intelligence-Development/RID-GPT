@@ -92,10 +92,10 @@ jobs:
         run: python -m pytest --ignore=tests/test_rcw_pilot_integration.py
 
   rcw-pilot:
-    name: RCW learning diagnostic (single baseline)
+    name: RCW matched experiment (nine paired runs)
     if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'exp/rcw-weaving-pilot'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 120
     steps:
       - name: Download RID-GPT source archive
         env:
@@ -122,47 +122,103 @@ jobs:
         working-directory: source
         run: python scripts/build_rcw_pilot.py --output-dir artifacts/rcw-pilot-data
 
-      - name: Run one small learning diagnostic (not the nine-run comparison)
+      - name: Run and verify smoke experiment
         working-directory: source
         run: |
           python -u scripts/run_rcw_pilot.py \
             --data-dir artifacts/rcw-pilot-data \
-            --output-dir artifacts/rcw-pilot-diagnostic \
-            --arms random --seeds 17 --steps 50 --batch-size 1 \
+            --output-dir artifacts/rcw-pilot-smoke \
+            --arms random --seeds 17 --steps 2 --batch-size 1 \
             --context-length 64 --model-dim 16 --heads 2 --layers 1 \
             --max-new-tokens 8
-
-      - name: Validate and summarize diagnostic outputs
-        working-directory: source
-        run: |
           python - <<'PY'
           import json
           from pathlib import Path
-          root = Path("artifacts/rcw-pilot-diagnostic")
+          root = Path("artifacts/rcw-pilot-smoke")
           summary = json.loads((root / "summary.json").read_text())
           assert summary["arms"] == ["random"] and summary["seeds"] == [17]
           assert len(summary["experiments"]) == 1
-          item = summary["experiments"][0]
-          report = root / "random-seed-17.report.json"
-          checkpoint = root / "random-seed-17.json"
-          assert report.is_file() and checkpoint.is_file()
-          assert item["final_training_loss"] >= 0
-          assert 0.0 <= item["heldout_accuracy"] <= 1.0
-          print("DIAGNOSTIC VERIFIED: one baseline run has a report, checkpoint and held-out metrics")
-          print(f"steps=50 loss={item['final_training_loss']:.6f} heldout_accuracy={item['heldout_accuracy']:.3f}")
-          print(f"by_capability={item['heldout_by_capability']}")
+          assert (root / "random-seed-17.report.json").is_file()
+          assert (root / "random-seed-17.json").is_file()
+          print("SMOKE VERIFIED: report, checkpoint and held-out metrics exist")
           PY
 
-      - name: Preserve diagnostic data, report, samples and checkpoint
+      - name: Execute complete matched experiment (3 arms x 3 paired seeds)
+        working-directory: source
+        run: |
+          python -u scripts/run_rcw_pilot.py \
+            --data-dir artifacts/rcw-pilot-data \
+            --output-dir artifacts/rcw-pilot-results \
+            --arms random,easy_to_hard,rcw_weave \
+            --seeds 17,29,41 --steps 50 --batch-size 2 \
+            --context-length 256 --model-dim 32 --heads 4 --layers 1 \
+            --learning-rate 0.001 --max-new-tokens 16
+
+      - name: Validate all nine runs and calculate paired held-out comparisons
+        working-directory: source
+        run: |
+          python - <<'PY'
+          import json, statistics
+          from pathlib import Path
+          root = Path("artifacts/rcw-pilot-results")
+          summary = json.loads((root / "summary.json").read_text())
+          arms = ["random", "easy_to_hard", "rcw_weave"]
+          seeds = [17, 29, 41]
+          runs = summary["experiments"]
+          assert summary["arms"] == arms and summary["seeds"] == seeds
+          assert len(runs) == 9, f"expected 9 runs, got {len(runs)}"
+          by_key = {(r["arm"], r["seed"]): r for r in runs}
+          assert set(by_key) == {(a, s) for a in arms for s in seeds}
+          for arm in arms:
+            for seed in seeds:
+              report = root / f"{arm}-seed-{seed}.report.json"
+              checkpoint = root / f"{arm}-seed-{seed}.json"
+              assert report.is_file() and checkpoint.is_file(), (arm, seed)
+              item = by_key[(arm, seed)]
+              assert item["steps_completed"] == 50
+              assert item["training_token_budget"] == 25600
+              assert 0 <= item["heldout_accuracy"] <= 1
+          primary = "fractional-linear-equations"
+          paired = {}
+          for control in ("random", "easy_to_hard"):
+            diffs = [
+              by_key[("rcw_weave", seed)]["heldout_by_capability"][primary]["accuracy"]
+              - by_key[(control, seed)]["heldout_by_capability"][primary]["accuracy"]
+              for seed in seeds
+            ]
+            paired[control] = {
+              "seed_differences_rcw_minus_control": diffs,
+              "mean_paired_difference": statistics.mean(diffs),
+              "stdev_paired_difference": statistics.stdev(diffs),
+            }
+          comparison = {
+            "primary_outcome": primary,
+            "paired_comparisons": paired,
+            "per_run": [
+              {"arm": r["arm"], "seed": r["seed"],
+               "heldout_accuracy": r["heldout_accuracy"],
+               "heldout_by_capability": r["heldout_by_capability"],
+               "final_training_loss": r["final_training_loss"]}
+              for r in runs
+            ],
+            "interpretation_limit": "Three seeds are exploratory; automated first-number matching is not reasoning validation or statistical proof."
+          }
+          (root / "paired-comparison.json").write_text(json.dumps(comparison, indent=2) + "\\n")
+          print(json.dumps(comparison, indent=2))
+          print("COMPLETE: all nine matched runs, reports and checkpoints verified")
+          PY
+
+      - name: Preserve datasets, all reports, samples, checkpoints and comparison
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rcw-learning-diagnostic
+          name: rcw-nine-run-matched-experiment
           path: |
             source/artifacts/rcw-pilot-data/
-            source/artifacts/rcw-pilot-diagnostic/
-          if-no-files-found: warn
-          retention-days: 30
+            source/artifacts/rcw-pilot-smoke/
+            source/artifacts/rcw-pilot-results/
+          if-no-files-found: error
+          retention-days: 90
 
   windows-installer:
     runs-on: windows-latest

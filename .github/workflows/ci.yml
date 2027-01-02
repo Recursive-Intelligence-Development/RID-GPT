@@ -2,7 +2,7 @@ name: RID-GPT CI
 
 on:
   push:
-    branches: [main, "feat/**", "fix/**"]
+    branches: [main, "feat/**", "fix/**", "exp/**"]
   pull_request:
   workflow_dispatch:
 
@@ -93,7 +93,7 @@ jobs:
 
   rcw-pilot:
     name: RCW matched experiment (nine paired runs)
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'exp/rcw-weaving-pilot'
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'exp/rcw-weaving-pilot') || (github.event_name == 'push' && github.ref_name == 'exp/rcw-weaving-pilot')
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:

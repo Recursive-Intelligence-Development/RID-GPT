@@ -3,8 +3,8 @@
 import math
 import random
 
-from rid_v3.autograd import no_grad
-from rid_v3.dtype import DType
+from rid.autograd import no_grad
+from rid.dtype import DType
 
 from .model import GPTLanguageModel
 

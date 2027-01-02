@@ -2,8 +2,8 @@
 
 import math
 
-from rid_v3.autograd import no_grad
-from rid_v3.dtype import DType
+from rid.autograd import no_grad
+from rid.dtype import DType
 
 from .loss import next_token_cross_entropy
 from .model import GPTLanguageModel

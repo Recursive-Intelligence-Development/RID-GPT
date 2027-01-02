@@ -1,9 +1,9 @@
 """Decoder-only Transformer language model implemented with RIDPy primitives."""
 
-from rid_v3.dtype import DType
-from rid_v3.nn import Linear, Module
-from rid_v3.tensor import Tensor, TensorEngine
-from rid_v3.transformer import Embedding, PositionalEncoding, TransformerEncoder
+from rid.dtype import DType
+from rid.nn import Linear, Module
+from rid.tensor import Tensor, TensorEngine
+from rid.transformer import Embedding, PositionalEncoding, TransformerEncoder
 
 from .config import GPTConfig
 

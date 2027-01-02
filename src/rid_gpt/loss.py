@@ -1,9 +1,9 @@
 """Next-token cross-entropy loss expressed entirely with RID tensor operations."""
 
-from rid_v3.dtype import DType
-from rid_v3.ops import mean, multiply, sum as tensor_sum
-from rid_v3.tensor import Tensor
-from rid_v3.transformer import LogSoftmax
+from rid.dtype import DType
+from rid.ops import mean, multiply, sum as tensor_sum
+from rid.tensor import Tensor
+from rid.transformer import LogSoftmax
 
 
 def next_token_cross_entropy(logits: Tensor, targets: Tensor) -> Tensor:

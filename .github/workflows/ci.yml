@@ -2,7 +2,7 @@ name: RID-GPT CI
 
 on:
   push:
-    branches: [main, "feat/**", "fix/**"]
+    branches: [main, "feat/**", "fix/**", "exp/**"]
   pull_request:
   workflow_dispatch:
 
@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: rid-gpt-ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   test:
@@ -44,9 +44,9 @@ jobs:
         run: |
           python - <<'PY'
           from importlib.metadata import version
-          from rid_v3.nn import Linear, Module
-          from rid_v3.tensor import TensorEngine
-          from rid_v3.autograd import no_grad
+          from rid.nn import Linear, Module
+          from rid.tensor import TensorEngine
+          from rid.autograd import no_grad
           print(f"RIDPy {version('ridpy')}: neural-network, tensor, and autodiff APIs imported")
           assert Linear and Module and TensorEngine and no_grad
           PY
@@ -85,12 +85,142 @@ jobs:
 
       - name: Check website JavaScript syntax
         working-directory: source
-        run: |
-          node --check web/scripts.js
+        run: node --check web/scripts.js
 
-      - name: Run tests
+      - name: Run unit and integration tests (experiment execution is a separate job)
         working-directory: source
-        run: python -m pytest
+        run: python -m pytest --ignore=tests/test_rcw_pilot_integration.py
+
+  rcw-pilot:
+    name: RCW matched experiment (nine paired runs)
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'exp/rcw-weaving-pilot') || (github.event_name == 'push' && github.ref_name == 'exp/rcw-weaving-pilot')
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Download RID-GPT source archive
+        env:
+          SOURCE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          curl --fail --location --silent --show-error \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${SOURCE_REF}" \
+            --output source.tar.gz
+          mkdir source
+          tar -xzf source.tar.gz --strip-components=1 -C source
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install RIDPy and RID-GPT
+        working-directory: source
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ridpy
+          python -m pip install -e ".[dev]"
+
+      - name: Build matched pilot datasets
+        working-directory: source
+        run: python scripts/build_rcw_pilot.py --output-dir artifacts/rcw-pilot-data
+
+      - name: Run and verify smoke experiment
+        working-directory: source
+        run: |
+          python -u scripts/run_rcw_pilot.py \
+            --data-dir artifacts/rcw-pilot-data \
+            --output-dir artifacts/rcw-pilot-smoke \
+            --arms random --seeds 17 --steps 2 --batch-size 1 \
+            --context-length 64 --model-dim 16 --heads 2 --layers 1 \
+            --max-new-tokens 8
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("artifacts/rcw-pilot-smoke")
+          summary = json.loads((root / "summary.json").read_text())
+          assert summary["arms"] == ["random"] and summary["seeds"] == [17]
+          assert len(summary["experiments"]) == 1
+          assert (root / "random-seed-17.report.json").is_file()
+          assert (root / "random-seed-17.json").is_file()
+          print("SMOKE VERIFIED: report, checkpoint and held-out metrics exist")
+          PY
+
+      - name: Execute complete matched experiment (3 arms x 3 paired seeds)
+        working-directory: source
+        run: |
+          python -u scripts/run_rcw_pilot.py \
+            --data-dir artifacts/rcw-pilot-data \
+            --output-dir artifacts/rcw-pilot-results \
+            --arms random,easy_to_hard,rcw_weave \
+            --seeds 17,29,41 --steps 50 --batch-size 2 \
+            --context-length 256 --model-dim 32 --heads 4 --layers 1 \
+            --learning-rate 0.001 --max-new-tokens 16
+
+      - name: Validate all nine runs and calculate paired held-out comparisons
+        working-directory: source
+        run: |
+          python - <<'PY'
+          import json, statistics
+          from pathlib import Path
+          root = Path("artifacts/rcw-pilot-results")
+          summary = json.loads((root / "summary.json").read_text())
+          arms = ["random", "easy_to_hard", "rcw_weave"]
+          seeds = [17, 29, 41]
+          runs = summary["experiments"]
+          assert summary["arms"] == arms and summary["seeds"] == seeds
+          assert len(runs) == 9, f"expected 9 runs, got {len(runs)}"
+          by_key = {(r["arm"], r["seed"]): r for r in runs}
+          assert set(by_key) == {(a, s) for a in arms for s in seeds}
+          for arm in arms:
+            for seed in seeds:
+              report = root / f"{arm}-seed-{seed}.report.json"
+              checkpoint = root / f"{arm}-seed-{seed}.json"
+              assert report.is_file() and checkpoint.is_file(), (arm, seed)
+              item = by_key[(arm, seed)]
+              detail = json.loads(report.read_text())
+              assert detail["steps_completed"] == 50
+              assert detail["training_token_budget"] == 25600
+              assert 0 <= item["heldout_accuracy"] <= 1
+              assert detail["corpus_sha256"] == summary["dataset_manifest"]["corpus_sha256"][arm]
+          primary = "fractional-linear-equations"
+          paired = {}
+          for control in ("random", "easy_to_hard"):
+            diffs = [
+              by_key[("rcw_weave", seed)]["heldout_by_capability"][primary]["accuracy"]
+              - by_key[(control, seed)]["heldout_by_capability"][primary]["accuracy"]
+              for seed in seeds
+            ]
+            paired[control] = {
+              "seed_differences_rcw_minus_control": diffs,
+              "mean_paired_difference": statistics.mean(diffs),
+              "stdev_paired_difference": statistics.stdev(diffs),
+            }
+          comparison = {
+            "primary_outcome": primary,
+            "paired_comparisons": paired,
+            "per_run": [
+              {"arm": r["arm"], "seed": r["seed"],
+               "heldout_accuracy": r["heldout_accuracy"],
+               "heldout_by_capability": r["heldout_by_capability"],
+               "final_training_loss": r["final_training_loss"]}
+              for r in runs
+            ],
+            "interpretation_limit": "Three seeds are exploratory; automated first-number matching is not reasoning validation or statistical proof."
+          }
+          (root / "paired-comparison.json").write_text(json.dumps(comparison, indent=2) + "\\n")
+          print(json.dumps(comparison, indent=2))
+          print("COMPLETE: all nine matched runs, reports and checkpoints verified")
+          PY
+
+      - name: Preserve datasets, all reports, samples, checkpoints and comparison
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rcw-nine-run-matched-experiment
+          path: |
+            source/artifacts/rcw-pilot-data/
+            source/artifacts/rcw-pilot-smoke/
+            source/artifacts/rcw-pilot-results/
+          if-no-files-found: error
+          retention-days: 90
 
   windows-installer:
     runs-on: windows-latest

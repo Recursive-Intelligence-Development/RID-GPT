@@ -18,8 +18,8 @@ def parameter_values(model):
 
 def test_forward_shape_and_causal_training_step():
     from rid_gpt.loss import next_token_cross_entropy
-    from rid_v3.autograd import backward
-    from rid_v3.dtype import DType
+    from rid.autograd import backward
+    from rid.dtype import DType
     model = tiny_model()
     x = model.engine.tensor([1, 2, 3, 4], (1, 4), dtype=DType.INT64)
     y = model.engine.tensor([2, 3, 4, 5], (1, 4), dtype=DType.INT64)
